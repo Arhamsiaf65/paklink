@@ -1,0 +1,31 @@
+{
+  "name": "parklink",
+  "private": true,
+  "description": "ParkLink FYP: one-command local stack (Docker + backend + web + admin) and end-to-end tests.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "npm install && node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:ocr": "node scripts/dev.mjs --with-ocr",
+    "infra:up": "node scripts/infra.mjs up",
+    "infra:down": "node scripts/infra.mjs down",
+    "infra:reset": "node scripts/infra.mjs reset",
+    "test:e2e": "node scripts/e2e.mjs",
+    "test:e2e:api": "node scripts/e2e.mjs --project=api",
+    "test:e2e:headed": "node scripts/e2e.mjs --headed",
+    "test:e2e:ocr": "node scripts/e2e.mjs --with-ocr",
+    "test:e2e:report": "playwright show-report e2e/playwright-report",
+    "demo:video": "node scripts/demo-video.mjs",
+    "ocr:eval": "node scripts/ocr-eval.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^22.20.1",
+    "concurrently": "^9.2.1",
+    "redis": "^6.2.1",
+    "typescript": "^5.9.3"
+  }
+}

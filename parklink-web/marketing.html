@@ -1,0 +1,3111 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ParkLink — Anonymous Vehicle Contact</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <style>
+        /* ============================================================
+   PARKLINK DESIGN SYSTEM
+   Concept: the "signal" — a tag emits an anonymous ping that
+   reaches the right person without exposing either side.
+   Palette pulls from roadside signage & reflective tag material
+   rather than generic SaaS blue or AI-default cream/terracotta.
+   ============================================================ */
+        :root {
+            --ink: #12151A;
+            --ink-soft: #1B2028;
+            --ink-line: #2A3038;
+            --paper: #ECEEEC;
+            --paper-dim: #E1E4E1;
+            --card: #FFFFFF;
+            --line: rgba(18, 21, 26, 0.10);
+            --line-soft: rgba(18, 21, 26, 0.06);
+            --text: #12151A;
+            --text-dim: #565D68;
+            --text-faint: #8991A0;
+            --on-ink: #F3F4F2;
+            --on-ink-dim: #9BA3AE;
+
+            --amber: #FFB238;
+            --amber-deep: #E89400;
+            --amber-ink: #3A2900;
+            --green: #2FBE7A;
+            --green-ink: #0B3D25;
+            --red: #E5484D;
+            --red-ink: #4B0F11;
+            --blue: #4C8BF5;
+
+            --radius-sm: 10px;
+            --radius-md: 16px;
+            --radius-lg: 24px;
+            --shadow-sm: 0 1px 2px rgba(18, 21, 26, 0.06), 0 1px 1px rgba(18, 21, 26, 0.04);
+            --shadow-md: 0 8px 24px rgba(18, 21, 26, 0.10), 0 2px 6px rgba(18, 21, 26, 0.06);
+            --shadow-lg: 0 24px 60px rgba(18, 21, 26, 0.20), 0 6px 16px rgba(18, 21, 26, 0.08);
+
+            --display: 'Space Grotesk', 'Inter', sans-serif;
+            --body: 'Inter', sans-serif;
+            --mono: 'IBM Plex Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--body);
+            color: var(--text);
+            background: var(--paper);
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            font-family: var(--display);
+            margin: 0;
+            letter-spacing: -0.01em;
+        }
+
+        p {
+            margin: 0;
+        }
+
+        button {
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        ul {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        :focus-visible {
+            outline: 2.5px solid var(--amber-deep);
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+
+        ::selection {
+            background: var(--amber);
+            color: var(--amber-ink);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
+        }
+
+        /* ---------- shared bits ---------- */
+        .mono {
+            font-family: var(--mono);
+            letter-spacing: 0.01em;
+        }
+
+        .eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--amber-deep);
+        }
+
+        .eyebrow .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--amber);
+            box-shadow: 0 0 0 3px rgba(255, 178, 56, 0.25);
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+            stroke: currentColor;
+            fill: none;
+            stroke-width: 1.8;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 13px 22px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            font-weight: 600;
+            font-size: 14.5px;
+            white-space: nowrap;
+            transition: transform .15s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-amber {
+            background: var(--amber);
+            color: var(--amber-ink);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .btn-amber:hover {
+            background: var(--amber-deep);
+        }
+
+        .btn-ink {
+            background: var(--ink);
+            color: var(--on-ink);
+        }
+
+        .btn-ink:hover {
+            background: var(--ink-soft);
+        }
+
+        .btn-ghost {
+            background: transparent;
+            color: var(--text);
+            border-color: var(--line);
+        }
+
+        .btn-ghost:hover {
+            border-color: var(--text-dim);
+        }
+
+        .btn-ghost-onink {
+            background: transparent;
+            color: var(--on-ink);
+            border-color: rgba(255, 255, 255, 0.16);
+        }
+
+        .btn-ghost-onink:hover {
+            border-color: rgba(255, 255, 255, 0.36);
+        }
+
+        .btn-sm {
+            padding: 9px 15px;
+            font-size: 13px;
+            border-radius: 10px;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 11px;
+            border-radius: 99px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .pill-green {
+            background: rgba(47, 190, 122, 0.12);
+            color: var(--green-ink);
+        }
+
+        .pill-red {
+            background: rgba(229, 72, 77, 0.10);
+            color: var(--red-ink);
+        }
+
+        .pill-amber {
+            background: rgba(255, 178, 56, 0.16);
+            color: var(--amber-ink);
+        }
+
+        .pill-grey {
+            background: var(--line-soft);
+            color: var(--text-dim);
+        }
+
+        /* viewfinder / scan-bracket motif — the signature element */
+        .viewfinder {
+            position: relative;
+        }
+
+        .viewfinder .cnr {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+        }
+
+        .viewfinder .cnr::before,
+        .viewfinder .cnr::after {
+            content: "";
+            position: absolute;
+            background: var(--amber);
+        }
+
+        .cnr.tl {
+            top: -2px;
+            left: -2px;
+        }
+
+        .cnr.tr {
+            top: -2px;
+            right: -2px;
+        }
+
+        .cnr.bl {
+            bottom: -2px;
+            left: -2px;
+        }
+
+        .cnr.br {
+            bottom: -2px;
+            right: -2px;
+        }
+
+        .cnr.tl::before,
+        .cnr.tr::before,
+        .cnr.bl::before,
+        .cnr.br::before {
+            width: 100%;
+            height: 3px;
+            top: 0;
+        }
+
+        .cnr.tl::after,
+        .cnr.tr::after,
+        .cnr.bl::after,
+        .cnr.br::after {
+            width: 3px;
+            height: 100%;
+            left: 0;
+        }
+
+        .cnr.tl::before {
+            left: 0;
+        }
+
+        .cnr.tl::after {
+            top: 0;
+        }
+
+        .cnr.tr::before {
+            right: 0;
+        }
+
+        .cnr.tr::after {
+            top: 0;
+            right: 0;
+        }
+
+        .cnr.bl::before {
+            left: 0;
+            bottom: 0;
+        }
+
+        .cnr.bl::after {
+            bottom: 0;
+        }
+
+        .cnr.br::before {
+            right: 0;
+            bottom: 0;
+        }
+
+        .cnr.br::after {
+            bottom: 0;
+            right: 0;
+        }
+
+        /* ripple / signal motif */
+        .ripple-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            border: 1.5px solid var(--amber);
+            opacity: 0;
+            animation: rippleOut 2.8s cubic-bezier(.2, .6, .3, 1) infinite;
+        }
+
+        .ripple.r2 {
+            animation-delay: .7s;
+        }
+
+        .ripple.r3 {
+            animation-delay: 1.4s;
+        }
+
+        @keyframes rippleOut {
+            0% {
+                width: 36px;
+                height: 36px;
+                opacity: .65;
+            }
+
+            100% {
+                width: 220px;
+                height: 220px;
+                opacity: 0;
+            }
+        }
+
+        /* ============================================================
+   PROTOTYPE SWITCHER (view navigator — not part of the product)
+   ============================================================ */
+        .proto-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 10px 14px;
+            background: rgba(18, 21, 26, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .proto-bar .tag {
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--on-ink-dim);
+            padding: 0 10px 0 2px;
+            border-right: 1px solid rgba(255, 255, 255, 0.12);
+            margin-right: 4px;
+            white-space: nowrap;
+        }
+
+        .proto-tabs {
+            display: flex;
+            gap: 4px;
+            overflow-x: auto;
+            flex: 1;
+        }
+
+        .proto-tab {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--on-ink-dim);
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 14px;
+            border-radius: 9px;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            transition: all .15s ease;
+        }
+
+        .proto-tab:hover {
+            color: var(--on-ink);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .proto-tab.active {
+            background: var(--amber);
+            color: var(--amber-ink);
+        }
+
+        .proto-tab .num {
+            font-family: var(--mono);
+            font-size: 10.5px;
+            opacity: .65;
+        }
+
+        .view {
+            display: none;
+            padding-top: 52px;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        /* ============================================================
+   1. MARKETING SITE
+   ============================================================ */
+        .mk-nav {
+            position: sticky;
+            top: 52px;
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 48px;
+            background: rgba(236, 238, 236, 0.85);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .mk-logo {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: 19px;
+        }
+
+        .mk-logo .mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .mk-logo .mark svg {
+            width: 16px;
+            height: 16px;
+            stroke: var(--amber);
+        }
+
+        .mk-links {
+            display: flex;
+            align-items: center;
+            gap: 34px;
+            font-size: 14.5px;
+            font-weight: 500;
+            color: var(--text-dim);
+        }
+
+        .mk-links a:hover {
+            color: var(--text);
+        }
+
+        .mk-nav-cta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        @media (max-width:900px) {
+            .mk-links {
+                display: none;
+            }
+
+            .mk-nav {
+                padding: 16px 20px;
+            }
+        }
+
+        .mk-hero {
+            position: relative;
+            padding: 96px 48px 70px;
+            display: grid;
+            grid-template-columns: 1.05fr 0.95fr;
+            gap: 56px;
+            align-items: center;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .mk-hero-copy h1 {
+            font-size: 56px;
+            line-height: 1.04;
+            font-weight: 700;
+            margin: 18px 0 20px;
+        }
+
+        .mk-hero-copy h1 em {
+            font-style: normal;
+            color: var(--amber-deep);
+            text-decoration: underline;
+            text-decoration-color: var(--amber);
+            text-decoration-thickness: 5px;
+            text-underline-offset: 6px;
+        }
+
+        .mk-hero-copy p.lede {
+            font-size: 18px;
+            line-height: 1.6;
+            color: var(--text-dim);
+            max-width: 480px;
+            margin-bottom: 32px;
+        }
+
+        .mk-hero-actions {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .mk-trust {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .mk-trust div b {
+            display: block;
+            font-family: var(--display);
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .mk-trust div span {
+            font-size: 12.5px;
+            color: var(--text-faint);
+        }
+
+        /* phone mockup in hero */
+        .phone-shell {
+            width: 290px;
+            height: 590px;
+            margin: 0 auto;
+            border-radius: 38px;
+            background: var(--ink);
+            padding: 12px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+
+        .phone-shell::before {
+            content: "";
+            position: absolute;
+            top: 22px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70px;
+            height: 6px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.14);
+            z-index: 3;
+        }
+
+        .phone-screen {
+            width: 100%;
+            height: 100%;
+            background: var(--paper);
+            border-radius: 28px;
+            overflow: hidden;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .phone-status {
+            height: 28px;
+        }
+
+        .hero-scan-visual {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 22px;
+            background: radial-gradient(circle at 50% 42%, #F5F0E2 0%, var(--paper) 60%);
+            position: relative;
+        }
+
+        .hero-tag-icon {
+            width: 76px;
+            height: 76px;
+            border-radius: 20px;
+            background: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-tag-icon svg {
+            width: 34px;
+            height: 34px;
+            stroke: var(--amber);
+        }
+
+        .hero-scan-caption {
+            text-align: center;
+            z-index: 2;
+        }
+
+        .hero-scan-caption b {
+            display: block;
+            font-family: var(--display);
+            font-size: 15px;
+            margin-bottom: 4px;
+        }
+
+        .hero-scan-caption span {
+            font-size: 12.5px;
+            color: var(--text-dim);
+        }
+
+        .hero-scan-bottom {
+            padding: 18px;
+            background: var(--card);
+            border-top: 1px solid var(--line);
+        }
+
+        .hero-scan-bottom .row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 12.5px;
+            color: var(--text-dim);
+        }
+
+        .hero-scan-bottom .row svg {
+            width: 15px;
+            height: 15px;
+        }
+
+        .mk-section {
+            padding: 88px 48px;
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .mk-section.tight {
+            padding-top: 0;
+        }
+
+        .mk-section-head {
+            max-width: 620px;
+            margin-bottom: 48px;
+        }
+
+        .mk-section-head h2 {
+            font-size: 36px;
+            font-weight: 700;
+            margin: 14px 0 12px;
+        }
+
+        .mk-section-head p {
+            font-size: 16.5px;
+            color: var(--text-dim);
+            line-height: 1.6;
+        }
+
+        /* how it works — real 3-step sequence, numbering earns its keep */
+        .steps-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            background: var(--card);
+        }
+
+        .step-col {
+            padding: 36px 32px;
+            position: relative;
+        }
+
+        .step-col:not(:last-child) {
+            border-right: 1px solid var(--line);
+        }
+
+        .step-col .step-num {
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--amber-deep);
+            font-weight: 600;
+        }
+
+        .step-col h3 {
+            font-size: 19px;
+            margin: 14px 0 8px;
+        }
+
+        .step-col p {
+            font-size: 14.5px;
+            color: var(--text-dim);
+            line-height: 1.55;
+        }
+
+        .step-col .step-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--paper);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 18px;
+        }
+
+        .step-col .step-icon svg {
+            width: 22px;
+            height: 22px;
+        }
+
+        @media (max-width:900px) {
+            .steps-row {
+                grid-template-columns: 1fr;
+            }
+
+            .step-col:not(:last-child) {
+                border-right: none;
+                border-bottom: 1px solid var(--line);
+            }
+        }
+
+        /* use cases */
+        .uc-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+        }
+
+        .uc-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-md);
+            padding: 26px 22px;
+            transition: border-color .15s ease, transform .15s ease;
+        }
+
+        .uc-card:hover {
+            border-color: var(--amber-deep);
+            transform: translateY(-3px);
+        }
+
+        .uc-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .uc-card h4 {
+            font-size: 15.5px;
+            margin-bottom: 6px;
+        }
+
+        .uc-card p {
+            font-size: 13.5px;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        @media (max-width:900px) {
+            .uc-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        /* contact modes on marketing */
+        .mode-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+
+        .mode-card {
+            background: var(--ink);
+            color: var(--on-ink);
+            border-radius: var(--radius-lg);
+            padding: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .mode-card .mi {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(255, 178, 56, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .mode-card .mi svg {
+            stroke: var(--amber);
+            width: 22px;
+            height: 22px;
+        }
+
+        .mode-card h4 {
+            font-size: 17px;
+            margin-bottom: 8px;
+        }
+
+        .mode-card p {
+            font-size: 13.5px;
+            color: var(--on-ink-dim);
+            line-height: 1.55;
+        }
+
+        @media (max-width:900px) {
+            .mode-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* business band */
+        .biz-band {
+            background: var(--ink);
+            color: var(--on-ink);
+            border-radius: var(--radius-lg);
+            padding: 56px;
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 40px;
+            align-items: center;
+        }
+
+        .biz-band h2 {
+            font-size: 30px;
+            margin: 12px 0 14px;
+            color: #fff;
+        }
+
+        .biz-band p {
+            color: var(--on-ink-dim);
+            font-size: 15.5px;
+            line-height: 1.6;
+            max-width: 440px;
+            margin-bottom: 26px;
+        }
+
+        .biz-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .biz-list li {
+            display: flex;
+            gap: 10px;
+            align-items: flex-start;
+            font-size: 13.5px;
+            color: var(--on-ink-dim);
+        }
+
+        .biz-list svg {
+            width: 16px;
+            height: 16px;
+            stroke: var(--amber);
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        .biz-visual {
+            background: var(--ink-soft);
+            border: 1px solid var(--ink-line);
+            border-radius: var(--radius-md);
+            padding: 20px;
+        }
+
+        @media (max-width:900px) {
+            .biz-band {
+                grid-template-columns: 1fr;
+                padding: 34px 24px;
+            }
+        }
+
+        /* pricing */
+        .price-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            max-width: 840px;
+            margin: 0 auto;
+        }
+
+        .price-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-lg);
+            padding: 36px;
+            position: relative;
+        }
+
+        .price-card.featured {
+            border-color: var(--ink);
+            box-shadow: var(--shadow-md);
+        }
+
+        .price-card .badge {
+            position: absolute;
+            top: -12px;
+            right: 28px;
+        }
+
+        .price-card h4 {
+            font-family: var(--mono);
+            font-size: 12.5px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--text-faint);
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+
+        .price-card .amt {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .price-card .amt b {
+            font-family: var(--display);
+            font-size: 44px;
+            font-weight: 700;
+        }
+
+        .price-card .amt span {
+            color: var(--text-dim);
+            font-size: 14px;
+        }
+
+        .price-card .sub {
+            font-size: 13px;
+            color: var(--text-faint);
+            margin-bottom: 26px;
+        }
+
+        .price-feats {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            margin-bottom: 28px;
+        }
+
+        .price-feats li {
+            display: flex;
+            gap: 9px;
+            align-items: flex-start;
+            font-size: 13.5px;
+            color: var(--text);
+        }
+
+        .price-feats svg {
+            width: 16px;
+            height: 16px;
+            stroke: var(--green);
+            margin-top: 1px;
+            flex-shrink: 0;
+        }
+
+        @media (max-width:700px) {
+            .price-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .mk-footer {
+            border-top: 1px solid var(--line);
+            padding: 52px 48px 32px;
+        }
+
+        .footer-top {
+            display: grid;
+            grid-template-columns: 1.4fr repeat(3, 1fr);
+            gap: 40px;
+            max-width: 1280px;
+            margin: 0 auto 40px;
+        }
+
+        .footer-top h5 {
+            font-family: var(--mono);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .07em;
+            color: var(--text-faint);
+            margin-bottom: 16px;
+        }
+
+        .footer-top ul {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 13.5px;
+            color: var(--text-dim);
+        }
+
+        .footer-bottom {
+            display: flex;
+            justify-content: space-between;
+            max-width: 1280px;
+            margin: 0 auto;
+            font-size: 12.5px;
+            color: var(--text-faint);
+            border-top: 1px solid var(--line-soft);
+            padding-top: 22px;
+        }
+
+        /* ============================================================
+   2. SCAN & REPORT PORTAL (mobile)
+   ============================================================ */
+        .scan-stage {
+            display: grid;
+            grid-template-columns: 340px 1fr;
+            gap: 60px;
+            padding: 70px 48px 100px;
+            max-width: 1200px;
+            margin: 0 auto;
+            align-items: start;
+        }
+
+        .scan-annotations {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            padding-top: 40px;
+        }
+
+        .annote {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-md);
+            padding: 18px 20px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .annote .an-num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--ink);
+            color: var(--amber);
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .annote h5 {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .annote p {
+            font-size: 13px;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        .device {
+            width: 100%;
+            max-width: 380px;
+            margin: 0 auto;
+            background: var(--ink);
+            border-radius: 44px;
+            padding: 14px;
+            box-shadow: var(--shadow-lg);
+            position: relative;
+        }
+
+        .device::before {
+            content: "";
+            position: absolute;
+            top: 26px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 7px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.14);
+            z-index: 5;
+        }
+
+        .device-screen {
+            background: var(--paper);
+            border-radius: 32px;
+            overflow: hidden;
+            min-height: 660px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .pk-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 22px 20px 14px;
+        }
+
+        .pk-topbar .brand {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: 14.5px;
+        }
+
+        .pk-topbar .brand .dotmark {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            background: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pk-topbar .brand .dotmark svg {
+            width: 11px;
+            height: 11px;
+            stroke: var(--amber);
+        }
+
+        .pk-plate {
+            font-family: var(--mono);
+            font-size: 12px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            padding: 5px 10px;
+            border-radius: 8px;
+            color: var(--text-dim);
+        }
+
+        .pk-progress {
+            display: flex;
+            gap: 6px;
+            padding: 2px 20px 18px;
+        }
+
+        .pk-progress i {
+            flex: 1;
+            height: 3px;
+            border-radius: 3px;
+            background: var(--line);
+        }
+
+        .pk-progress i.done {
+            background: var(--amber);
+        }
+
+        .pk-body {
+            flex: 1;
+            padding: 6px 20px 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .pk-step {
+            display: none;
+            flex-direction: column;
+            flex: 1;
+            animation: fadeUp .35s ease;
+        }
+
+        .pk-step.active {
+            display: flex;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .pk-h {
+            font-size: 21px;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .pk-sub {
+            font-size: 13.5px;
+            color: var(--text-dim);
+            line-height: 1.5;
+            margin-bottom: 20px;
+        }
+
+        .issue-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 11px;
+            margin-bottom: auto;
+        }
+
+        .issue-card {
+            background: var(--card);
+            border: 1.5px solid var(--line);
+            border-radius: 16px;
+            padding: 18px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            text-align: left;
+            transition: all .15s ease;
+        }
+
+        .issue-card .ic {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .issue-card b {
+            font-size: 13.5px;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .issue-card:hover {
+            border-color: var(--text-dim);
+        }
+
+        .issue-card.sel {
+            border-color: var(--ink);
+            background: var(--ink);
+            color: var(--on-ink);
+        }
+
+        .issue-card.sel .ic {
+            background: rgba(255, 178, 56, 0.16);
+        }
+
+        .method-list {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            margin-bottom: auto;
+        }
+
+        .method-row {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px;
+            border-radius: 16px;
+            border: 1.5px solid var(--line);
+            background: var(--card);
+            text-align: left;
+            transition: all .15s ease;
+        }
+
+        .method-row .mi2 {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            background: var(--paper);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .method-row .mtext {
+            flex: 1;
+        }
+
+        .method-row .mtext b {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 2px;
+        }
+
+        .method-row .mtext span {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .method-row:not(.off):hover {
+            border-color: var(--text-dim);
+        }
+
+        .method-row.off {
+            opacity: 0.45;
+        }
+
+        .method-row.off .mtext span {
+            color: var(--red);
+        }
+
+        .method-row svg.chev {
+            width: 16px;
+            height: 16px;
+            color: var(--text-faint);
+        }
+
+        .pk-confirm {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 6px;
+        }
+
+        .confirm-ring {
+            width: 220px;
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 8px;
+        }
+
+        .confirm-check {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: var(--ink);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .confirm-check svg {
+            width: 28px;
+            height: 28px;
+            stroke: var(--amber);
+        }
+
+        .pk-confirm h3 {
+            font-size: 20px;
+            margin-top: 6px;
+        }
+
+        .pk-confirm p {
+            font-size: 13.5px;
+            color: var(--text-dim);
+            max-width: 240px;
+            line-height: 1.5;
+            margin: 8px 0 22px;
+        }
+
+        .confirm-meta {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 26px;
+        }
+
+        .confirm-meta .pill {
+            font-size: 11.5px;
+        }
+
+        .pk-foot-actions {
+            display: flex;
+            gap: 10px;
+            padding-top: 6px;
+        }
+
+        .pk-back {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--text-dim);
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+
+        .pk-back svg {
+            width: 15px;
+            height: 15px;
+        }
+
+        /* ============================================================
+   3. OWNER DASHBOARD
+   ============================================================ */
+        .dash-shell {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            min-height: calc(100vh - 52px);
+        }
+
+        .dash-side {
+            background: var(--ink);
+            color: var(--on-ink);
+            padding: 26px 18px;
+            display: flex;
+            flex-direction: column;
+            position: sticky;
+            top: 52px;
+            height: calc(100vh - 52px);
+        }
+
+        .dash-logo {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: 16.5px;
+            padding: 4px 8px 26px;
+        }
+
+        .dash-logo .mark {
+            width: 26px;
+            height: 26px;
+            border-radius: 7px;
+            background: rgba(255, 178, 56, 0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dash-logo .mark svg {
+            width: 14px;
+            height: 14px;
+            stroke: var(--amber);
+        }
+
+        .dash-nav {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            flex: 1;
+        }
+
+        .dash-nav button {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 11px 12px;
+            border: none;
+            background: transparent;
+            color: var(--on-ink-dim);
+            border-radius: 10px;
+            font-size: 13.8px;
+            font-weight: 500;
+            text-align: left;
+        }
+
+        .dash-nav button svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .dash-nav button:hover {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--on-ink);
+        }
+
+        .dash-nav button.active {
+            background: rgba(255, 178, 56, 0.13);
+            color: var(--amber);
+        }
+
+        .dash-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            border-top: 1px solid var(--ink-line);
+            margin-top: 10px;
+        }
+
+        .dash-user .av {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: var(--ink-soft);
+            border: 1px solid var(--ink-line);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--amber);
+        }
+
+        .dash-user div b {
+            display: block;
+            font-size: 13px;
+        }
+
+        .dash-user div span {
+            font-size: 11.5px;
+            color: var(--on-ink-dim);
+        }
+
+        .dash-main {
+            padding: 36px 44px 80px;
+        }
+
+        .dash-panel {
+            display: none;
+            animation: fadeUp .3s ease;
+        }
+
+        .dash-panel.active {
+            display: block;
+        }
+
+        .dash-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 28px;
+        }
+
+        .dash-head h2 {
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        .dash-head p {
+            color: var(--text-dim);
+            font-size: 14px;
+        }
+
+        .stat-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-md);
+            padding: 20px 22px;
+        }
+
+        .stat-card span.lbl {
+            font-size: 12.5px;
+            color: var(--text-dim);
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .stat-card b {
+            font-family: var(--display);
+            font-size: 28px;
+            font-weight: 700;
+            display: block;
+        }
+
+        .stat-card .delta {
+            font-size: 12px;
+            color: var(--green-ink);
+            margin-top: 6px;
+            display: block;
+        }
+
+        .dash-cols {
+            display: grid;
+            grid-template-columns: 1.5fr 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-md);
+        }
+
+        .card-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 18px 22px;
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .card-head h3 {
+            font-size: 15.5px;
+        }
+
+        .card-head a {
+            font-size: 12.5px;
+            color: var(--text-dim);
+            font-weight: 600;
+        }
+
+        .card-body {
+            padding: 8px 22px 18px;
+        }
+
+        .activity-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .activity-item:last-child {
+            border-bottom: none;
+        }
+
+        .activity-item .ai {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .activity-item .body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .activity-item .body b {
+            font-size: 13.8px;
+            display: block;
+        }
+
+        .activity-item .body span {
+            font-size: 12px;
+            color: var(--text-faint);
+        }
+
+        .activity-item .when {
+            font-size: 12px;
+            color: var(--text-faint);
+            white-space: nowrap;
+        }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--line-soft);
+            gap: 16px;
+        }
+
+        .toggle-row:last-child {
+            border-bottom: none;
+        }
+
+        .toggle-row .tt b {
+            font-size: 13.8px;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .toggle-row .tt span {
+            font-size: 12px;
+            color: var(--text-dim);
+            line-height: 1.4;
+        }
+
+        .switch {
+            position: relative;
+            width: 42px;
+            height: 24px;
+            border-radius: 99px;
+            background: var(--line);
+            flex-shrink: 0;
+            border: none;
+            transition: background .2s ease;
+        }
+
+        .switch::after {
+            content: "";
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+            transition: transform .2s ease;
+        }
+
+        .switch.on {
+            background: var(--green);
+        }
+
+        .switch.on::after {
+            transform: translateX(18px);
+        }
+
+        .contact-mini {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .contact-mini:last-child {
+            border-bottom: none;
+        }
+
+        .contact-mini .av2 {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--paper);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+        }
+
+        .contact-mini .body b {
+            font-size: 13.5px;
+            display: block;
+        }
+
+        .contact-mini .body span {
+            font-size: 11.5px;
+            color: var(--text-faint);
+        }
+
+        .veh-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+
+        .veh-card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: var(--radius-md);
+            padding: 22px;
+        }
+
+        .veh-card .veh-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 18px;
+        }
+
+        .veh-plate {
+            font-family: var(--mono);
+            font-weight: 600;
+            font-size: 19px;
+            background: var(--paper);
+            padding: 6px 12px;
+            border-radius: 8px;
+            display: inline-block;
+            letter-spacing: 0.04em;
+        }
+
+        .veh-name {
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-top: 8px;
+        }
+
+        .veh-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            margin: 16px 0;
+            padding: 14px 0;
+            border-top: 1px solid var(--line-soft);
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .veh-meta .row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12.5px;
+        }
+
+        .veh-meta .row span:first-child {
+            color: var(--text-faint);
+        }
+
+        .veh-meta .row span:last-child {
+            font-weight: 600;
+        }
+
+        .veh-add {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            border: 1.5px dashed var(--line);
+            border-radius: var(--radius-md);
+            color: var(--text-dim);
+            font-size: 13.5px;
+            font-weight: 600;
+            padding: 30px;
+            min-height: 220px;
+        }
+
+        .veh-add:hover {
+            border-color: var(--text-dim);
+            color: var(--text);
+        }
+
+        .veh-add .plus {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: var(--paper);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @media (max-width:1100px) {
+            .veh-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .dash-cols {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .pv-vehicle-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 22px;
+        }
+
+        .vt-btn {
+            padding: 9px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            background: var(--card);
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-dim);
+        }
+
+        .vt-btn.active {
+            background: var(--ink);
+            color: var(--on-ink);
+            border-color: var(--ink);
+        }
+
+        .dnd-banner {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background: #FFF7E8;
+            border: 1px solid rgba(255, 178, 56, 0.4);
+            border-radius: var(--radius-md);
+            padding: 16px 20px;
+            margin-bottom: 22px;
+        }
+
+        .dnd-banner svg {
+            width: 20px;
+            height: 20px;
+            stroke: var(--amber-deep);
+            flex-shrink: 0;
+        }
+
+        .dnd-banner b {
+            font-size: 13.5px;
+            display: block;
+        }
+
+        .dnd-banner span {
+            font-size: 12.5px;
+            color: var(--text-dim);
+        }
+
+        .log-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+        }
+
+        .chip {
+            padding: 7px 14px;
+            border-radius: 99px;
+            font-size: 12.5px;
+            font-weight: 600;
+            border: 1px solid var(--line);
+            color: var(--text-dim);
+            background: var(--card);
+        }
+
+        .chip.active {
+            background: var(--ink);
+            color: var(--on-ink);
+            border-color: var(--ink);
+        }
+
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .log-table th {
+            text-align: left;
+            font-size: 11.5px;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            color: var(--text-faint);
+            font-weight: 600;
+            padding: 0 22px 12px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .log-table td {
+            padding: 15px 22px;
+            font-size: 13.5px;
+            border-bottom: 1px solid var(--line-soft);
+        }
+
+        .log-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .log-issue {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .log-issue .li {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ============================================================
+   4. EVENT & VENDOR PORTAL
+   ============================================================ */
+        .ev-tabs {
+            display: flex;
+            gap: 6px;
+            padding: 30px 44px 0;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .ev-tab {
+            padding: 11px 18px;
+            border-radius: 10px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: var(--text-dim);
+            border: 1px solid transparent;
+        }
+
+        .ev-tab.active {
+            background: var(--ink);
+            color: var(--on-ink);
+        }
+
+        .ev-body {
+            padding: 26px 44px 90px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .ev-panel {
+            display: none;
+            animation: fadeUp .3s ease;
+        }
+
+        .ev-panel.active {
+            display: block;
+        }
+
+        .ev-grid2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .form-field {
+            margin-bottom: 18px;
+        }
+
+        .form-field label {
+            display: block;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-dim);
+            margin-bottom: 7px;
+        }
+
+        .form-field input,
+        .form-field select,
+        .form-field textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--line);
+            font-size: 14px;
+            font-family: inherit;
+            background: var(--card);
+            color: var(--text);
+        }
+
+        .form-field input:focus,
+        .form-field select:focus,
+        .form-field textarea:focus {
+            border-color: var(--ink);
+            outline: none;
+        }
+
+        .form-row2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+        }
+
+        .poster-preview {
+            background: var(--ink);
+            border-radius: var(--radius-lg);
+            padding: 34px;
+            color: var(--on-ink);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 16px;
+            box-shadow: var(--shadow-lg);
+        }
+
+        .poster-preview .pk-mini {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-family: var(--display);
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--amber);
+        }
+
+        .qr-block {
+            width: 170px;
+            height: 170px;
+            background: var(--on-ink);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 10px 0;
+        }
+
+        .qr-block svg {
+            width: 120px;
+            height: 120px;
+        }
+
+        .poster-preview h4 {
+            font-size: 20px;
+            color: #fff;
+        }
+
+        .poster-preview p {
+            font-size: 13px;
+            color: var(--on-ink-dim);
+            max-width: 260px;
+            line-height: 1.5;
+        }
+
+        .poster-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .ev-stat-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .checkin-mock {
+            display: flex;
+            justify-content: center;
+        }
+
+        .checkin-phone {
+            width: 280px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 28px;
+            padding: 22px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .checkin-phone .cp-head {
+            text-align: center;
+            margin-bottom: 18px;
+        }
+
+        .checkin-phone .cp-head b {
+            font-family: var(--display);
+            font-size: 16px;
+            display: block;
+            margin-top: 8px;
+        }
+
+        .checkin-phone .cp-head span {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .guard-tool {
+            background: var(--ink);
+            color: var(--on-ink);
+            border-radius: var(--radius-lg);
+            padding: 28px;
+            margin-bottom: 24px;
+        }
+
+        .guard-tool h4 {
+            color: #fff;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .guard-tool p {
+            color: var(--on-ink-dim);
+            font-size: 13px;
+            margin-bottom: 18px;
+        }
+
+        .guard-input-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .guard-input-row input {
+            flex: 1;
+            padding: 13px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--ink-line);
+            background: var(--ink-soft);
+            color: #fff;
+            font-family: var(--mono);
+            font-size: 15px;
+            letter-spacing: 0.05em;
+        }
+
+        .guard-input-row input::placeholder {
+            color: var(--on-ink-dim);
+        }
+
+        @media (max-width:900px) {
+            .mk-hero {
+                grid-template-columns: 1fr;
+                padding: 60px 20px;
+            }
+
+            .mk-hero-copy h1 {
+                font-size: 38px;
+            }
+
+            .mk-section {
+                padding: 56px 20px;
+            }
+
+            .uc-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .scan-stage {
+                grid-template-columns: 1fr;
+                padding: 40px 20px;
+            }
+
+            .scan-annotations {
+                display: none;
+            }
+
+            .dash-shell {
+                grid-template-columns: 1fr;
+            }
+
+            .dash-side {
+                display: none;
+            }
+
+            .stat-row {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .veh-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .ev-grid2 {
+                grid-template-columns: 1fr;
+            }
+
+            .biz-band {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ============ PROTOTYPE SWITCHER ============ -->
+    <div class="proto-bar">
+        <span class="tag">ParkLink · UI Prototype</span>
+        <div class="proto-tabs" id="protoTabs">
+            <button class="proto-tab active" data-view="marketing"><span class="num">01</span> Marketing Site</button>
+            <button class="proto-tab" data-view="scan"><span class="num">02</span> Scan &amp; Report</button>
+            <button class="proto-tab" data-view="dashboard"><span class="num">03</span> Owner Dashboard</button>
+            <button class="proto-tab" data-view="event"><span class="num">04</span> Event Portal</button>
+        </div>
+    </div>
+
+    <!-- ============================================================
+     VIEW 1 — MARKETING SITE
+     ============================================================ -->
+    <section class="view active" id="view-marketing">
+
+        <nav class="mk-nav">
+            <div class="mk-logo">
+                <span class="mark"><svg viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5Z" />
+                    </svg></span>
+                ParkLink
+            </div>
+            <div class="mk-links">
+                <a href="#how">How it works</a>
+                <a href="#usecases">Use cases</a>
+                <a href="#business">For business</a>
+                <a href="#pricing">Pricing</a>
+            </div>
+            <div class="mk-nav-cta">
+                <button class="btn btn-ghost btn-sm">Log in</button>
+                <button class="btn btn-amber btn-sm">Get your tag</button>
+            </div>
+        </nav>
+
+        <header class="mk-hero">
+            <div class="mk-hero-copy">
+                <span class="eyebrow"><span class="dot"></span>Anonymous by design</span>
+                <h1>Reach the driver.<br>Never see <em>the number.</em></h1>
+                <p class="lede">A Smart Tag on your windshield lets anyone reach you about your car — blocked driveway,
+                    dead headlights, a scrape — without either of you sharing a phone number.</p>
+                <div class="mk-hero-actions">
+                    <button class="btn btn-ink">Get your Smart Tag <svg class="icon"
+                            style="width:16px;height:16px;stroke:currentColor">
+                            <use href="#i-arrow" />
+                        </svg></button>
+                    <button class="btn btn-ghost">See how scanning works</button>
+                </div>
+                <div class="mk-trust">
+                    <div><b>28,400+</b><span>tags active nationwide</span></div>
+                    <div><b>&lt; 90s</b><span>average alert delivery</span></div>
+                    <div><b>0</b><span>phone numbers exchanged</span></div>
+                </div>
+            </div>
+
+            <div class="phone-shell">
+                <div class="phone-screen">
+                    <div class="phone-status"></div>
+                    <div class="hero-scan-visual">
+                        <div class="ripple-wrap">
+                            <span class="ripple"></span><span class="ripple r2"></span><span class="ripple r3"></span>
+                            <div class="hero-tag-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"
+                                    stroke-linecap="round" stroke-linejoin="round">
+                                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                                    <path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20v.01" />
+                                </svg></div>
+                        </div>
+                        <div class="hero-scan-caption">
+                            <b>Signal sent</b>
+                            <span>Tag #4F21 → owner notified</span>
+                        </div>
+                    </div>
+                    <div class="hero-scan-bottom">
+                        <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <path d="M12 22s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" />
+                                <circle cx="12" cy="11" r="2.4" />
+                            </svg> No app needed — scan &amp; go</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <section class="mk-section" id="how">
+            <div class="mk-section-head">
+                <span class="eyebrow"><span class="dot"></span>How it works</span>
+                <h2>Three steps, no accounts, no exposed numbers.</h2>
+                <p>Anyone can report an issue with a parked car in under thirty seconds — this is the exact order it
+                    happens in.</p>
+            </div>
+            <div class="steps-row">
+                <div class="step-col">
+                    <div class="step-icon" style="background:#FFF3DC;"><svg class="icon" style="stroke:#B36B00">
+                            <use href="#i-scan" />
+                        </svg></div>
+                    <span class="step-num">01 / Scan</span>
+                    <h3>Point your camera at the tag</h3>
+                    <p>No app, no download. The phone camera opens a private web portal tied to that one vehicle.</p>
+                </div>
+                <div class="step-col">
+                    <div class="step-icon" style="background:#FFE9E9;"><svg class="icon" style="stroke:#C23237">
+                            <use href="#i-alert" />
+                        </svg></div>
+                    <span class="step-num">02 / Describe</span>
+                    <h3>Choose what's wrong</h3>
+                    <p>Blocking, collision, headlights, or a security concern — one tap tells the owner exactly what's
+                        happening.</p>
+                </div>
+                <div class="step-col">
+                    <div class="step-icon" style="background:#E7F8EF;"><svg class="icon" style="stroke:#1F9C60">
+                            <use href="#i-radio" />
+                        </svg></div>
+                    <span class="step-num">03 / Alert</span>
+                    <h3>Owner is notified instantly</h3>
+                    <p>A masked call, a WhatsApp message, or — for emergencies — a broadcast to trusted contacts. Your
+                        number stays yours.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="mk-section" id="usecases">
+            <div class="mk-section-head">
+                <span class="eyebrow"><span class="dot"></span>Everyday situations</span>
+                <h2>Built for the moment you're standing next to someone's car.</h2>
+                <p>Every issue type routes to a slightly different urgency — ParkLink adapts what's offered accordingly.
+                </p>
+            </div>
+            <div class="uc-grid">
+                <div class="uc-card">
+                    <div class="uc-icon" style="background:#FFF3DC;"><svg class="icon" style="stroke:#B36B00">
+                            <use href="#i-car" />
+                        </svg></div>
+                    <h4>Vehicle blocking</h4>
+                    <p>You're boxed in. Send a message or call to get the car moved without confrontation.</p>
+                </div>
+                <div class="uc-card">
+                    <div class="uc-icon" style="background:#FFE9E9;"><svg class="icon" style="stroke:#C23237">
+                            <use href="#i-alert" />
+                        </svg></div>
+                    <h4>Collision</h4>
+                    <p>A bump in a parking lot. Reach the owner directly instead of leaving a note under a wiper.</p>
+                </div>
+                <div class="uc-card">
+                    <div class="uc-icon" style="background:#FFF7DC;"><svg class="icon" style="stroke:#A38200">
+                            <use href="#i-bulb" />
+                        </svg></div>
+                    <h4>Headlights left on</h4>
+                    <p>Save someone's battery with a thirty-second heads-up they'd never get otherwise.</p>
+                </div>
+                <div class="uc-card">
+                    <div class="uc-icon" style="background:#EEEAFB;"><svg class="icon" style="stroke:#5B3FBF">
+                            <use href="#i-shield" />
+                        </svg></div>
+                    <h4>Security risk</h4>
+                    <p>Something looks wrong — a window's open, an alarm's going. Escalate straight to a broadcast.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="mk-section tight">
+            <div class="mk-section-head">
+                <span class="eyebrow"><span class="dot"></span>Owner controls</span>
+                <h2>Three ways to be reached. The owner decides which.</h2>
+                <p>Every mode below can be switched on or off independently — busy owners can leave messages on and
+                    calls off, for instance.</p>
+            </div>
+            <div class="mode-grid">
+                <div class="mode-card">
+                    <div class="mi"><svg class="icon">
+                            <use href="#i-phone" />
+                        </svg></div>
+                    <h4>Anonymous Call</h4>
+                    <p>A masked voice call connects scanner and owner — neither number is ever revealed to the other.
+                    </p>
+                </div>
+                <div class="mode-card">
+                    <div class="mi"><svg class="icon">
+                            <use href="#i-message" />
+                        </svg></div>
+                    <h4>Anonymous Message</h4>
+                    <p>An instant WhatsApp alert reaches the owner with the issue type, sender identity fully hidden.
+                    </p>
+                </div>
+                <div class="mode-card">
+                    <div class="mi"><svg class="icon">
+                            <use href="#i-radio" />
+                        </svg></div>
+                    <h4>Emergency Broadcast</h4>
+                    <p>For urgent situations, the alert reaches the owner's trusted circle too — reserved for real
+                        emergencies.</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="mk-section" id="business">
+            <div class="biz-band">
+                <div>
+                    <span class="eyebrow" style="color:var(--amber)"><span class="dot"></span>For events &amp;
+                        venues</span>
+                    <h2>One QR poster runs an entire parking lot.</h2>
+                    <p>Universities, venues, and security teams print a single poster that handles guest check-in and
+                        blocked-car reports for the whole event — no plate lookups, no loudspeaker announcements.</p>
+                    <button class="btn btn-amber">Explore event portals</button>
+                </div>
+                <div>
+                    <ul class="biz-list">
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Guests check in their plate on arrival</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Anyone can report a blocked plate on the spot</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Security scans, types a plate, done — no database search</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Live dashboard of check-ins and open reports</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section class="mk-section" id="pricing">
+            <div class="mk-section-head" style="margin:0 auto 48px; text-align:center;">
+                <span class="eyebrow" style="justify-content:center;width:100%;"><span class="dot"></span>Pricing</span>
+                <h2 style="margin-top:14px;">One tag. A plan that fits how long you'll keep the car.</h2>
+            </div>
+            <div class="price-grid">
+                <div class="price-card">
+                    <h4>1-Year Plan</h4>
+                    <div class="amt"><b>$19</b><span>/ year</span></div>
+                    <div class="sub">Billed annually · cancel anytime</div>
+                    <ul class="price-feats">
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> 1 Smart Tag shipped free</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Anonymous call &amp; message</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Full activity log</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Up to 2 emergency contacts</li>
+                    </ul>
+                    <button class="btn btn-ghost" style="width:100%;">Choose 1-Year</button>
+                </div>
+                <div class="price-card featured">
+                    <span class="badge pill pill-amber">Best value</span>
+                    <h4>5-Year Plan</h4>
+                    <div class="amt"><b>$69</b><span>one-time</span></div>
+                    <div class="sub">Works out to $13.80 / year</div>
+                    <ul class="price-feats">
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> 1 durable Smart Tag shipped free</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Anonymous call, message &amp; broadcast</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Full activity log &amp; export</li>
+                        <li><svg viewBox="0 0 24 24" stroke-width="2">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg> Unlimited emergency contacts</li>
+                    </ul>
+                    <button class="btn btn-ink" style="width:100%;">Choose 5-Year</button>
+                </div>
+            </div>
+        </section>
+
+        <footer class="mk-footer">
+            <div class="footer-top">
+                <div>
+                    <div class="mk-logo" style="margin-bottom:12px;">
+                        <span class="mark"><svg viewBox="0 0 24 24" fill="none">
+                                <path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5Z" />
+                            </svg></span>
+                        ParkLink
+                    </div>
+                    <p style="font-size:13px;color:var(--text-dim);max-width:220px;line-height:1.5;">Anonymous vehicle
+                        contact for everyday parking moments.</p>
+                </div>
+                <div>
+                    <h5>Product</h5>
+                    <ul>
+                        <li>How it works</li>
+                        <li>Use cases</li>
+                        <li>Pricing</li>
+                        <li>Smart Tag hardware</li>
+                    </ul>
+                </div>
+                <div>
+                    <h5>Business</h5>
+                    <ul>
+                        <li>Event portals</li>
+                        <li>Security teams</li>
+                        <li>Property managers</li>
+                    </ul>
+                </div>
+                <div>
+                    <h5>Company</h5>
+                    <ul>
+                        <li>About</li>
+                        <li>Privacy policy</li>
+                        <li>Terms</li>
+                        <li>Support</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <span>© 2026 ParkLink. All rights reserved.</span>
+                <span>Numbers stay private. Always.</span>
+            </div>
+        </footer>
+    </section>
+
+    <!-- ============================================================
+     VIEW 2 — SCAN & REPORT PORTAL
+     ============================================================ -->
+    <section class="view" id="view-scan">
+        <div class="scan-stage">
+
+            <div class="device">
+                <div class="device-screen">
+
+                    <div class="pk-topbar">
+                        <div class="brand"><span class="dotmark"><svg viewBox="0 0 24 24" fill="none">
+                                    <path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5Z" />
+                                </svg></span>ParkLink</div>
+                        <div class="pk-plate">TAG · 4F21</div>
+                    </div>
+
+                    <div class="pk-progress">
+                        <i class="done" data-step-ind="1"></i><i data-step-ind="2"></i><i data-step-ind="3"></i>
+                    </div>
+
+                    <div class="pk-body">
+
+                        <!-- step 1 -->
+                        <div class="pk-step active" id="scan-step-1">
+                            <div class="pk-h">What's going on?</div>
+                            <p class="pk-sub">Choose the issue — this decides what contact options are offered next.</p>
+                            <div class="issue-grid">
+                                <button class="issue-card" data-issue="Vehicle Blocking" onclick="selectIssue(this)">
+                                    <span class="ic" style="background:#FFF3DC;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#B36B00">
+                                            <use href="#i-car" />
+                                        </svg></span>
+                                    <b>Vehicle Blocking</b>
+                                </button>
+                                <button class="issue-card" data-issue="Collision" onclick="selectIssue(this)">
+                                    <span class="ic" style="background:#FFE9E9;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#C23237">
+                                            <use href="#i-alert" />
+                                        </svg></span>
+                                    <b>Collision</b>
+                                </button>
+                                <button class="issue-card" data-issue="Headlights Left On" onclick="selectIssue(this)">
+                                    <span class="ic" style="background:#FFF7DC;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#A38200">
+                                            <use href="#i-bulb" />
+                                        </svg></span>
+                                    <b>Headlights Left On</b>
+                                </button>
+                                <button class="issue-card" data-issue="Security Risk" onclick="selectIssue(this)">
+                                    <span class="ic" style="background:#EEEAFB;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#5B3FBF">
+                                            <use href="#i-shield" />
+                                        </svg></span>
+                                    <b>Security Risk</b>
+                                </button>
+                            </div>
+                            <button class="btn btn-ink" style="width:100%;margin-top:16px;" id="scan-continue-1"
+                                disabled onclick="goStep(2)">Continue</button>
+                        </div>
+
+                        <!-- step 2 -->
+                        <div class="pk-step" id="scan-step-2">
+                            <div class="pk-back" onclick="goStep(1)"><svg class="icon" style="width:15px;height:15px">
+                                    <use href="#i-back" />
+                                </svg>Back</div>
+                            <div class="pk-h">How should we reach them?</div>
+                            <p class="pk-sub" id="scan-issue-echo">Reporting: Vehicle Blocking</p>
+                            <div class="method-list">
+                                <button class="method-row" onclick="goStep(3,'Anonymous Call')">
+                                    <span class="mi2"><svg class="icon" style="width:19px;height:19px">
+                                            <use href="#i-phone" />
+                                        </svg></span>
+                                    <span class="mtext"><b>Anonymous Call</b><span>Masked number, both
+                                            sides</span></span>
+                                    <svg class="icon chev">
+                                        <use href="#i-chevron" />
+                                    </svg>
+                                </button>
+                                <button class="method-row" onclick="goStep(3,'Anonymous Message')">
+                                    <span class="mi2"><svg class="icon" style="width:19px;height:19px">
+                                            <use href="#i-message" />
+                                        </svg></span>
+                                    <span class="mtext"><b>Anonymous Message</b><span>Sent via WhatsApp
+                                            instantly</span></span>
+                                    <svg class="icon chev">
+                                        <use href="#i-chevron" />
+                                    </svg>
+                                </button>
+                                <button class="method-row off" id="broadcast-row">
+                                    <span class="mi2"><svg class="icon" style="width:19px;height:19px">
+                                            <use href="#i-radio" />
+                                        </svg></span>
+                                    <span class="mtext"><b>Emergency Broadcast</b><span>Owner reserves this for
+                                            emergencies</span></span>
+                                    <svg class="icon chev">
+                                        <use href="#i-chevron" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- step 3 -->
+                        <div class="pk-step" id="scan-step-3">
+                            <div class="pk-confirm">
+                                <div class="confirm-ring ripple-wrap">
+                                    <span class="ripple"></span><span class="ripple r2"></span><span
+                                        class="ripple r3"></span>
+                                    <div class="confirm-check"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"
+                                            stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M20 6 9 17l-5-5" />
+                                        </svg></div>
+                                </div>
+                                <h3>Alert sent anonymously</h3>
+                                <p id="scan-confirm-text">The owner has been notified. Your identity stays private,
+                                    always.</p>
+                                <div class="confirm-meta">
+                                    <span class="pill pill-green">Delivered</span>
+                                    <span class="pill pill-grey mono">~2 min response</span>
+                                </div>
+                                <button class="btn btn-ghost" style="width:100%;" onclick="goStep(1)">Done</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <div class="scan-annotations">
+                <div class="annote">
+                    <span class="an-num">1</span>
+                    <h5>No install, no login</h5>
+                    <p>The camera's native QR reader opens this as a web page — scoped to exactly one vehicle tag,
+                        nothing else.</p>
+                </div>
+                <div class="annote">
+                    <span class="an-num">2</span>
+                    <h5>Contact options adapt to the issue</h5>
+                    <p>Emergency Broadcast is greyed out here because the owner limits it to Collision and Security Risk
+                        reports.</p>
+                </div>
+                <div class="annote">
+                    <span class="an-num">3</span>
+                    <h5>Confirmation, not a conversation</h5>
+                    <p>The flow ends the moment the alert is sent — there's nothing for the scanner to wait on or
+                        manage.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============================================================
+     VIEW 3 — OWNER DASHBOARD
+     ============================================================ -->
+    <section class="view" id="view-dashboard">
+        <div class="dash-shell">
+            <aside class="dash-side">
+                <div class="dash-logo"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="none">
+                            <path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7l-9-5Z" />
+                        </svg></span>ParkLink</div>
+                <nav class="dash-nav" id="dashNav">
+                    <button class="active" data-panel="overview"><svg class="icon">
+                            <use href="#i-grid" />
+                        </svg>Overview</button>
+                    <button data-panel="vehicles"><svg class="icon">
+                            <use href="#i-car" />
+                        </svg>Vehicles</button>
+                    <button data-panel="privacy"><svg class="icon">
+                            <use href="#i-shield" />
+                        </svg>Privacy &amp; Alerts</button>
+                    <button data-panel="contacts"><svg class="icon">
+                            <use href="#i-users" />
+                        </svg>Emergency Contacts</button>
+                    <button data-panel="log"><svg class="icon">
+                            <use href="#i-clock" />
+                        </svg>Activity Log</button>
+                </nav>
+                <div class="dash-user">
+                    <span class="av">HK</span>
+                    <div><b>Hamza K.</b><span>2 vehicles · 5-Year plan</span></div>
+                </div>
+            </aside>
+
+            <main class="dash-main">
+
+                <!-- OVERVIEW -->
+                <div class="dash-panel active" id="panel-overview">
+                    <div class="dash-head">
+                        <div>
+                            <h2>Overview</h2>
+                            <p>Here's what's happened across your vehicles recently.</p>
+                        </div>
+                        <button class="btn btn-ghost btn-sm">Last 30 days</button>
+                    </div>
+                    <div class="stat-row">
+                        <div class="stat-card"><span class="lbl">Active vehicles</span><b>2</b><span class="delta">Both
+                                plans current</span></div>
+                        <div class="stat-card"><span class="lbl">Scans this month</span><b>14</b><span class="delta">↑ 3
+                                vs last month</span></div>
+                        <div class="stat-card"><span class="lbl">Avg. response time</span><b>3m</b><span
+                                class="delta">Faster than average</span></div>
+                        <div class="stat-card"><span class="lbl">Unresolved</span><b>1</b><span class="delta"
+                                style="color:var(--red)">Needs attention</span></div>
+                    </div>
+                    <div class="dash-cols">
+                        <div class="card">
+                            <div class="card-head">
+                                <h3>Recent activity</h3><a href="#" onclick="setPanel('log');return false;">View all</a>
+                            </div>
+                            <div class="card-body">
+                                <div class="activity-item">
+                                    <span class="ai" style="background:#FFE9E9;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#C23237">
+                                            <use href="#i-alert" />
+                                        </svg></span>
+                                    <div class="body"><b>Collision reported · ABC-1234</b><span>Anonymous Call
+                                            requested</span></div>
+                                    <span class="when">12m ago</span>
+                                </div>
+                                <div class="activity-item">
+                                    <span class="ai" style="background:#FFF3DC;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#B36B00">
+                                            <use href="#i-car" />
+                                        </svg></span>
+                                    <div class="body"><b>Vehicle blocking · ABC-1234</b><span>Message sent ·
+                                            Resolved</span></div>
+                                    <span class="when">Yesterday</span>
+                                </div>
+                                <div class="activity-item">
+                                    <span class="ai" style="background:#FFF7DC;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#A38200">
+                                            <use href="#i-bulb" />
+                                        </svg></span>
+                                    <div class="body"><b>Headlights left on · XYZ-9087</b><span>Message sent ·
+                                            Resolved</span></div>
+                                    <span class="when">3 days ago</span>
+                                </div>
+                                <div class="activity-item">
+                                    <span class="ai" style="background:#EEEAFB;"><svg class="icon"
+                                            style="width:18px;height:18px;stroke:#5B3FBF">
+                                            <use href="#i-shield" />
+                                        </svg></span>
+                                    <div class="body"><b>Security risk · ABC-1234</b><span>Emergency Broadcast ·
+                                            Resolved</span></div>
+                                    <span class="when">6 days ago</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display:flex;flex-direction:column;gap:20px;">
+                            <div class="card">
+                                <div class="card-head">
+                                    <h3>Privacy at a glance</h3><a href="#"
+                                        onclick="setPanel('privacy');return false;">Manage</a>
+                                </div>
+                                <div class="card-body">
+                                    <div class="toggle-row">
+                                        <div class="tt"><b>Anonymous Calls</b><span>Masked voice calls</span></div>
+                                        <button class="switch on"></button>
+                                    </div>
+                                    <div class="toggle-row">
+                                        <div class="tt"><b>Anonymous Messages</b><span>Via WhatsApp</span></div><button
+                                            class="switch on"></button>
+                                    </div>
+                                    <div class="toggle-row">
+                                        <div class="tt"><b>Emergency Broadcast</b><span>To trusted contacts</span></div>
+                                        <button class="switch"></button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card">
+                                <div class="card-head">
+                                    <h3>Emergency contacts</h3><a href="#"
+                                        onclick="setPanel('contacts');return false;">Manage</a>
+                                </div>
+                                <div class="card-body">
+                                    <div class="contact-mini"><span class="av2">SN</span>
+                                        <div class="body"><b>Sana N.</b><span>Spouse</span></div>
+                                    </div>
+                                    <div class="contact-mini"><span class="av2">AK</span>
+                                        <div class="body"><b>Ali K.</b><span>Brother</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VEHICLES -->
+                <div class="dash-panel" id="panel-vehicles">
+                    <div class="dash-head">
+                        <div>
+                            <h2>Vehicles</h2>
+                            <p>Manage each tag's plan, plate, and scan history.</p>
+                        </div>
+                        <button class="btn btn-amber btn-sm">Add vehicle</button>
+                    </div>
+                    <div class="veh-grid">
+                        <div class="veh-card">
+                            <div class="veh-top">
+                                <div><span class="veh-plate">ABC-1234</span>
+                                    <div class="veh-name">Honda Civic · Grey</div>
+                                </div><span class="pill pill-green">Active</span>
+                            </div>
+                            <div class="veh-meta">
+                                <div class="row"><span>Plan</span><span>5-Year</span></div>
+                                <div class="row"><span>Renews</span><span>Aug 2029</span></div>
+                                <div class="row"><span>Total scans</span><span>32</span></div>
+                            </div>
+                            <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="setPanel('log')">View
+                                activity</button>
+                        </div>
+                        <div class="veh-card">
+                            <div class="veh-top">
+                                <div><span class="veh-plate">XYZ-9087</span>
+                                    <div class="veh-name">Toyota Corolla · White</div>
+                                </div><span class="pill pill-green">Active</span>
+                            </div>
+                            <div class="veh-meta">
+                                <div class="row"><span>Plan</span><span>1-Year</span></div>
+                                <div class="row"><span>Renews</span><span>Feb 2027</span></div>
+                                <div class="row"><span>Total scans</span><span>9</span></div>
+                            </div>
+                            <button class="btn btn-ghost btn-sm" style="width:100%;" onclick="setPanel('log')">View
+                                activity</button>
+                        </div>
+                        <button class="veh-add"><span class="plus"><svg class="icon">
+                                    <use href="#i-plus" />
+                                </svg></span>Add a vehicle</button>
+                    </div>
+                </div>
+
+                <!-- PRIVACY -->
+                <div class="dash-panel" id="panel-privacy">
+                    <div class="dash-head">
+                        <div>
+                            <h2>Privacy &amp; Alerts</h2>
+                            <p>Choose how each vehicle can be reached, and by which method.</p>
+                        </div>
+                    </div>
+                    <div class="pv-vehicle-tabs">
+                        <button class="vt-btn active">ABC-1234 · Civic</button>
+                        <button class="vt-btn">XYZ-9087 · Corolla</button>
+                    </div>
+                    <div class="dnd-banner">
+                        <svg class="icon">
+                            <use href="#i-clock" />
+                        </svg>
+                        <div><b>Busy mode is on until 6:00 PM</b><span>Calls are paused — messages and broadcasts still
+                                reach you.</span></div>
+                    </div>
+                    <div class="card" style="max-width:640px;">
+                        <div class="card-head">
+                            <h3>Contact methods</h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="toggle-row">
+                                <div class="tt"><b>Anonymous Calls</b><span>A masked call connects you to the scanner,
+                                        live.</span></div><button class="switch"
+                                    onclick="this.classList.toggle('on')"></button>
+                            </div>
+                            <div class="toggle-row">
+                                <div class="tt"><b>Anonymous Messages</b><span>Instant WhatsApp alert with the issue
+                                        type.</span></div><button class="switch on"
+                                    onclick="this.classList.toggle('on')"></button>
+                            </div>
+                            <div class="toggle-row">
+                                <div class="tt"><b>Emergency Broadcast</b><span>Also notifies your emergency contacts
+                                        below.</span></div><button class="switch on"
+                                    onclick="this.classList.toggle('on')"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTACTS -->
+                <div class="dash-panel" id="panel-contacts">
+                    <div class="dash-head">
+                        <div>
+                            <h2>Emergency Contacts</h2>
+                            <p>Notified only when an Emergency Broadcast is triggered on your vehicle.</p>
+                        </div>
+                        <button class="btn btn-amber btn-sm">Add contact</button>
+                    </div>
+                    <div class="card" style="max-width:640px;">
+                        <div class="card-body">
+                            <div class="toggle-row">
+                                <div class="tt"><b>Sana N.</b><span>Spouse · •••• 2231</span></div><button
+                                    class="switch on"></button>
+                            </div>
+                            <div class="toggle-row">
+                                <div class="tt"><b>Ali K.</b><span>Brother · •••• 5509</span></div><button
+                                    class="switch on"></button>
+                            </div>
+                            <div class="toggle-row">
+                                <div class="tt"><b>Maria T.</b><span>Neighbour · •••• 8842</span></div><button
+                                    class="switch"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LOG -->
+                <div class="dash-panel" id="panel-log">
+                    <div class="dash-head">
+                        <div>
+                            <h2>Activity Log</h2>
+                            <p>Every scan across your vehicles, in order.</p>
+                        </div>
+                    </div>
+                    <div class="log-toolbar">
+                        <span class="chip active">All</span><span class="chip">Open</span><span
+                            class="chip">Resolved</span>
+                    </div>
+                    <div class="card">
+                        <table class="log-table">
+                            <thead>
+                                <tr>
+                                    <th>Issue</th>
+                                    <th>Vehicle</th>
+                                    <th>Method</th>
+                                    <th>Time</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <div class="log-issue"><span class="li" style="background:#FFE9E9;"><svg
+                                                    class="icon" style="width:15px;height:15px;stroke:#C23237">
+                                                    <use href="#i-alert" />
+                                                </svg></span>Collision</div>
+                                    </td>
+                                    <td class="mono">ABC-1234</td>
+                                    <td>Anonymous Call</td>
+                                    <td>12m ago</td>
+                                    <td><span class="pill pill-red">Open</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="log-issue"><span class="li" style="background:#FFF3DC;"><svg
+                                                    class="icon" style="width:15px;height:15px;stroke:#B36B00">
+                                                    <use href="#i-car" />
+                                                </svg></span>Vehicle Blocking</div>
+                                    </td>
+                                    <td class="mono">ABC-1234</td>
+                                    <td>Message</td>
+                                    <td>Yesterday</td>
+                                    <td><span class="pill pill-green">Resolved</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="log-issue"><span class="li" style="background:#FFF7DC;"><svg
+                                                    class="icon" style="width:15px;height:15px;stroke:#A38200">
+                                                    <use href="#i-bulb" />
+                                                </svg></span>Headlights Left On</div>
+                                    </td>
+                                    <td class="mono">XYZ-9087</td>
+                                    <td>Message</td>
+                                    <td>3 days ago</td>
+                                    <td><span class="pill pill-green">Resolved</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="log-issue"><span class="li" style="background:#EEEAFB;"><svg
+                                                    class="icon" style="width:15px;height:15px;stroke:#5B3FBF">
+                                                    <use href="#i-shield" />
+                                                </svg></span>Security Risk</div>
+                                    </td>
+                                    <td class="mono">ABC-1234</td>
+                                    <td>Broadcast</td>
+                                    <td>6 days ago</td>
+                                    <td><span class="pill pill-green">Resolved</span></td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <div class="log-issue"><span class="li" style="background:#FFF3DC;"><svg
+                                                    class="icon" style="width:15px;height:15px;stroke:#B36B00">
+                                                    <use href="#i-car" />
+                                                </svg></span>Vehicle Blocking</div>
+                                    </td>
+                                    <td class="mono">XYZ-9087</td>
+                                    <td>Anonymous Call</td>
+                                    <td>9 days ago</td>
+                                    <td><span class="pill pill-green">Resolved</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </main>

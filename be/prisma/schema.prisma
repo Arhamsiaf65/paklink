@@ -1,0 +1,732 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                   String                @id @default(uuid())
+  displayName          String
+  userName             String                @unique
+  phoneNumber          String                @unique
+  passwordHash         String
+  systemRole           SystemRole            @default(USER)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  assets               Asset[]
+  authSessions         AuthSession[]
+  blockedSessions      BlockedSession[]
+  receivedCalls        CallSession[]         @relation("CallReceiver")
+  contactOf            Contact[]             @relation("ContactUser")
+  contacts             Contact[]             @relation("UserContacts")
+  eventParticipants    EventParticipant[]    @relation("ParticipantUser")
+  eventStaff           EventStaff[]          @relation("StaffUser")
+  receivedMessages     Message[]             @relation("MessageReceiver")
+  organizationMembers  OrganizationMember[]
+  qrInteractions       QRInteraction[]       @relation("InteractionOwner")
+  stickers             Sticker[]
+  orders               Order[]
+  vehicleRegistrations VehicleRegistration[]
+  pushSubscriptions    PushSubscription[]
+  /// Quiet hours as minutes of the Pakistani day (0-1439); both null when off. May wrap past midnight.
+  quietHoursStart      Int?
+  quietHoursEnd        Int?
+
+  @@index([phoneNumber])
+  @@index([userName])
+}
+
+model PushSubscription {
+  id        String   @id @default(uuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model AdminUser {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  displayName  String
+  passwordHash String
+  role         String         @default("ADMIN") // e.g. "ADMIN", "SUPERADMIN"
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     AdminSession[]
+
+  @@index([email])
+}
+
+model AdminSession {
+  id               String    @id @default(uuid())
+  adminId          String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime?
+  revokedAt        DateTime?
+  userAgent        String?
+  ipAddress        String?
+  admin            AdminUser @relation(fields: [adminId], references: [id])
+
+  @@index([adminId])
+  @@index([expiresAt])
+  @@index([adminId, revokedAt, expiresAt])
+}
+
+model Sticker {
+  id             String          @id @default(uuid())
+  code           String          @unique
+  userId         String
+  assetId        String?
+  plan           StickerPlan     @default(SIMPLE)
+  status         StickerStatus   @default(AVAILABLE)
+  purchasedAt    DateTime        @default(now())
+  activatedAt    DateTime?
+  qrInteractions QRInteraction[]
+  asset          Asset?          @relation(fields: [assetId], references: [id])
+  user           User            @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([assetId])
+  @@index([status])
+}
+
+model Asset {
+  id                   String    @id @default(uuid())
+  userId               String
+  type                 AssetType
+  name                 String
+  createdAt            DateTime  @default(now())
+  allowCalls           Boolean   @default(true)
+  allowMessages        Boolean   @default(true)
+  allowEmergencyAlerts Boolean   @default(true)
+  user                 User      @relation(fields: [userId], references: [id])
+  stickers             Sticker[]
+  vehicle              Vehicle?
+
+  @@index([userId])
+  @@index([type])
+}
+
+model Vehicle {
+  id                 String                @id @default(uuid())
+  assetId            String                @unique
+  registrationNumber String                @unique
+  make               String?
+  model              String?
+  color              String?
+  eventParticipants  EventParticipant[]
+  gateAccessLogs     GateAccessLog[]
+  asset              Asset                 @relation(fields: [assetId], references: [id])
+  registrations      VehicleRegistration[]
+  eventVehicles      EventVehicle[]
+
+  @@index([registrationNumber])
+}
+
+model Contact {
+  id            String   @id @default(uuid())
+  userId        String
+  contactUserId String?
+  name          String
+  phoneNumber   String
+  relationship  String?
+  isEmergency   Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  contactUser   User?    @relation("ContactUser", fields: [contactUserId], references: [id])
+  owner         User     @relation("UserContacts", fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([contactUserId])
+}
+
+model Organization {
+  id        String               @id @default(uuid())
+  name      String
+  createdAt DateTime             @default(now())
+  events    Event[]
+  members   OrganizationMember[]
+}
+
+model OrganizationMember {
+  organizationId String
+  userId         String
+  role           OrganizationRole @default(MEMBER)
+  joinedAt       DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  user           User             @relation(fields: [userId], references: [id])
+
+  @@id([organizationId, userId])
+  @@index([userId])
+}
+
+model Event {
+  id              String             @id @default(uuid())
+  organizationId  String
+  publicToken     String             @unique @default(uuid())
+  name            String
+  description     String?
+  status          EventStatus        @default(DRAFT)
+  capacity        Int                @default(0)
+  price           Float              @default(0.0)
+  paymentStatus   EventPaymentStatus @default(PENDING)
+  paymentMethod   PaymentMethod?
+  incidentTimeout Int                @default(120)
+  startsAt        DateTime
+  endsAt          DateTime
+  createdAt       DateTime           @default(now())
+  organization    Organization       @relation(fields: [organizationId], references: [id])
+  participants    EventParticipant[]
+  staff           EventStaff[]
+  gateAccessLogs  GateAccessLog[]
+  vehicles        EventVehicle[]
+  incidents       EventIncident[]
+  parkingAreas    ParkingArea[]
+  parkingSlots    ParkingSlot[]
+
+  @@index([organizationId])
+  @@index([startsAt])
+}
+
+/// A block of the event's parking layout. `rowSlotCounts` holds the cars per row (e.g. [5, 3, 10]);
+/// posX/posY place the block on the organiser's drawing of the venue.
+model ParkingArea {
+  id            String        @id @default(uuid())
+  eventId       String
+  name          String
+  rowSlotCounts Int[]
+  posX          Int           @default(0)
+  posY          Int           @default(0)
+  sortOrder     Int
+  event         Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  slots         ParkingSlot[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+/// One parking space. `label` is what people say and type, e.g. "A-3-07" (area A, row 3, space 7).
+model ParkingSlot {
+  id       String        @id @default(uuid())
+  eventId  String
+  areaId   String
+  row      Int
+  column   Int
+  label    String
+  event    Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  area     ParkingArea   @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  /// The car parked here now (at most one: EventVehicle.slotId is unique).
+  occupant EventVehicle?
+
+  @@unique([eventId, label])
+  @@index([areaId])
+}
+
+model EventParticipant {
+  id               String                @id @default(uuid())
+  eventId          String
+  userId           String?
+  vehicleId        String?
+  name             String
+  phoneNumber      String?
+  registrationType EventRegistrationType
+  status           ParticipantStatus     @default(REGISTERED)
+  registeredAt     DateTime              @default(now())
+  event            Event                 @relation(fields: [eventId], references: [id])
+  user             User?                 @relation("ParticipantUser", fields: [userId], references: [id])
+  vehicle          Vehicle?              @relation(fields: [vehicleId], references: [id])
+  eventVehicles    EventVehicle[]
+
+  @@index([eventId])
+  @@index([userId])
+  @@index([vehicleId])
+  @@index([eventId, vehicleId])
+}
+
+model EventStaff {
+  id             String          @id @default(uuid())
+  eventId        String
+  userId         String?
+  name           String
+  phoneNumber    String
+  role           StaffRole
+  createdAt      DateTime        @default(now())
+  event          Event           @relation(fields: [eventId], references: [id])
+  user           User?           @relation("StaffUser", fields: [userId], references: [id])
+  gateAccessLogs GateAccessLog[]
+  eventIncidents EventIncident[]
+
+  @@index([eventId])
+  @@index([userId])
+}
+
+model VehicleRegistration {
+  id               String                    @id @default(uuid())
+  vehicleId        String
+  userId           String
+  registrationType EventRegistrationType
+  status           VehicleRegistrationStatus @default(ACTIVE)
+  registeredAt     DateTime                  @default(now())
+  user             User                      @relation(fields: [userId], references: [id])
+  vehicle          Vehicle                   @relation(fields: [vehicleId], references: [id])
+
+  @@index([userId])
+  @@index([vehicleId])
+  @@index([vehicleId, status])
+}
+
+model GateAccessLog {
+  id                     String       @id @default(uuid())
+  eventId                String
+  vehicleId              String?
+  detectedRegistrationNo String?
+  gatekeeperId           String?
+  status                 AccessStatus
+  detectedAt             DateTime     @default(now())
+  notifiedAt             DateTime?
+  event                  Event        @relation(fields: [eventId], references: [id])
+  gatekeeper             EventStaff?  @relation(fields: [gatekeeperId], references: [id])
+  vehicle                Vehicle?     @relation(fields: [vehicleId], references: [id])
+
+  @@index([eventId, detectedAt])
+  @@index([vehicleId])
+  @@index([detectedRegistrationNo])
+}
+
+model AnonymousSession {
+  id             String           @id @default(uuid())
+  tokenHash      String           @unique
+  createdAt      DateTime         @default(now())
+  lastSeenAt     DateTime         @default(now())
+  blockedBy      BlockedSession[]
+  callerSessions CallSession[]    @relation("CallSender")
+  sentMessages   Message[]        @relation("MessageSender")
+  qrInteractions QRInteraction[]
+
+  @@index([lastSeenAt])
+}
+
+model QRInteraction {
+  id             String            @id @default(uuid())
+  stickerId      String?
+  sessionId      String
+  ownerUserId    String?
+  type           InteractionType
+  status         InteractionStatus @default(ACTIVE)
+  expiresAt      DateTime?
+  scannerToken   String?           @unique
+  ownerToken     String?           @unique
+  createdAt      DateTime          @default(now())
+  /// When the owner last saw this conversation; scanner activity after it makes the notification unread again.
+  ownerReadAt    DateTime?
+  /// When the owner cleared the notification; scanner activity after it brings the notification back.
+  ownerClearedAt DateTime?
+  callSessions   CallSession[]
+  messages       Message[]
+  owner          User?             @relation("InteractionOwner", fields: [ownerUserId], references: [id])
+  session        AnonymousSession  @relation(fields: [sessionId], references: [id])
+  sticker        Sticker?          @relation(fields: [stickerId], references: [id])
+  eventIncident  EventIncident?
+
+  @@index([stickerId])
+  @@index([sessionId])
+  @@index([ownerUserId])
+  @@index([createdAt])
+}
+
+model Message {
+  id              String            @id @default(uuid())
+  interactionId   String
+  senderSessionId String
+  // Who wrote it. Both sides share the anonymous session, so the session alone cannot tell.
+  senderRole      MessageSenderRole @default(SCANNER)
+  receiverUserId  String?
+  content         String?
+  clientMessageId String?           @unique
+  status          MessageStatus     @default(PENDING)
+  messageType     MessageType       @default(TEXT)
+  mediaUrl        String?
+  mediaPublicId   String?
+  mediaWidth      Int?
+  mediaHeight     Int?
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime          @default(now())
+  sentAt          DateTime?
+  interaction     QRInteraction     @relation(fields: [interactionId], references: [id])
+  receiver        User?             @relation("MessageReceiver", fields: [receiverUserId], references: [id])
+  senderSession   AnonymousSession  @relation("MessageSender", fields: [senderSessionId], references: [id])
+
+  @@index([interactionId])
+  @@index([senderSessionId])
+  @@index([receiverUserId])
+  @@index([createdAt])
+}
+
+model CallSession {
+  id              String            @id @default(uuid())
+  interactionId   String
+  callerSessionId String
+  receiverUserId  String?
+  status          CallStatus        @default(RINGING)
+  /// Who rang whom. The anonymous session is shared by both sides, so it alone cannot tell.
+  callerRole      MessageSenderRole @default(SCANNER)
+  /// When it started ringing.
+  startedAt       DateTime?
+  /// When it was picked up; null for calls that were never answered.
+  answeredAt      DateTime?
+  endedAt         DateTime?
+  callerSession   AnonymousSession  @relation("CallSender", fields: [callerSessionId], references: [id])
+  interaction     QRInteraction     @relation(fields: [interactionId], references: [id])
+  receiver        User?             @relation("CallReceiver", fields: [receiverUserId], references: [id])
+
+  @@index([interactionId])
+  @@index([callerSessionId])
+  @@index([receiverUserId])
+}
+
+model BlockedSession {
+  id          String           @id @default(uuid())
+  ownerUserId String
+  sessionId   String
+  blockedAt   DateTime         @default(now())
+  owner       User             @relation(fields: [ownerUserId], references: [id])
+  session     AnonymousSession @relation(fields: [sessionId], references: [id])
+
+  @@unique([ownerUserId, sessionId])
+  @@index([sessionId])
+}
+
+model AuthSession {
+  id               String    @id @default(uuid())
+  userId           String
+  refreshTokenHash String    @unique
+  expiresAt        DateTime
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime?
+  revokedAt        DateTime?
+  userAgent        String?
+  ipAddress        String?
+  user             User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([userId, revokedAt, expiresAt])
+}
+
+model Order {
+  id                    String        @id @default(uuid())
+  userId                String
+  plan                  StickerPlan
+  quantity              Int
+  totalAmount           Float
+  status                OrderStatus   @default(PENDING)
+  paymentMethod         PaymentMethod @default(STRIPE)
+  deliveryAddress       String        @default("")
+  // Set for card orders; confirmation is verified against this intent on Stripe
+  // (whose metadata.orderId must match, so one intent can never confirm two orders).
+  stripePaymentIntentId String?
+  createdAt             DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([stripePaymentIntentId])
+}
+
+model SupportQuery {
+  id        String      @id @default(uuid())
+  name      String
+  email     String
+  subject   String
+  message   String
+  status    QueryStatus @default(OPEN)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+enum QueryStatus {
+  OPEN
+  RESOLVED
+}
+
+enum SystemRole {
+  USER
+  ADMIN
+}
+
+enum StickerStatus {
+  AVAILABLE
+  ACTIVE
+  INACTIVE
+  REPORTED
+}
+
+enum PaymentMethod {
+  STRIPE
+  COD
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PROCESSING
+  COMPLETED
+}
+
+enum StickerPlan {
+  SIMPLE
+  PRO
+  PREMIUM
+}
+
+enum AssetType {
+  VEHICLE
+  LUGGAGE
+  OTHER
+}
+
+enum OrganizationRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum EventRegistrationType {
+  PERMANENT
+  TEMPORARY
+}
+
+enum ParticipantStatus {
+  REGISTERED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum StaffRole {
+  GATEKEEPER
+  SECURITY
+  ORGANIZER
+}
+
+enum VehicleRegistrationStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum InteractionType {
+  MESSAGE
+  CALL
+  EVENT_INCIDENT
+}
+
+enum InteractionStatus {
+  ACTIVE
+  CLOSED
+  EXPIRED
+}
+
+enum MessageStatus {
+  PENDING
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum MessageSenderRole {
+  SCANNER
+  OWNER
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  LOCATION
+  SYSTEM
+}
+
+enum CallStatus {
+  RINGING
+  ACCEPTED
+  REJECTED
+  MISSED
+  ENDED
+}
+
+enum AccessStatus {
+  ALLOWED
+  DENIED
+  PENDING
+  UNKNOWN
+}
+
+enum EventStatus {
+  DRAFT
+  UPCOMING
+  ACTIVE
+  ENDED
+  CANCELLED
+}
+
+enum EventPaymentStatus {
+  PENDING
+  PAID
+  MANUAL_VERIFICATION
+  FAILED
+}
+
+enum VerificationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum EntryStatus {
+  EXPECTED
+  ENTERED
+  EXITED
+}
+
+enum EventVehicleSource {
+  WALK_IN
+  VIP_PRE_REGISTERED
+  /// The driver registered themselves by scanning the event's QR code, confirming their number with a texted code.
+  SELF_REGISTERED
+}
+
+enum IncidentCategory {
+  BLOCKING_VEHICLE
+  LIGHTS_ON
+  VEHICLE_DAMAGE
+  FOUND_ITEM
+  VEHICLE_PROBLEM
+  CONTACT_DRIVER
+  EMERGENCY
+  OTHER
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  DRIVER_NOTIFIED
+  DRIVER_RESPONDED
+  ESCALATED
+  RESOLVED
+  CANCELLED
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  DELIVERED
+}
+
+enum EscalationReason {
+  TIMEOUT
+  SMS_FAILED
+  MANUAL_ESCALATION
+}
+
+model EventVehicle {
+  id                 String             @id @default(uuid())
+  eventId            String
+  vehicleId          String?
+  participantId      String?
+  /// Only VIPs pre-registered by the organiser have a code; walk-in cars are identified by plate and slot.
+  vehicleCode        String?
+  plateNumber        String
+  /// Letters and digits of the plate, upper-case, no separators ("LEA4729"). Null on rows from before parking slots.
+  plateKey           String?
+  source             EventVehicleSource @default(WALK_IN)
+  /// The space this car holds right now; cleared on exit. Unique, so two cars can never share a space.
+  slotId             String?            @unique
+  exitTime           DateTime?
+  /// Set when the driver's number was confirmed with a code; null for organiser overrides.
+  contactVerifiedAt  DateTime?
+  overrideReason     String?
+  eventPhone         String?
+  registrationStatus ParticipantStatus  @default(REGISTERED)
+  verificationStatus VerificationStatus @default(PENDING)
+  entryStatus        EntryStatus        @default(EXPECTED)
+  registeredAt       DateTime           @default(now())
+  verifiedAt         DateTime?
+  entryTime          DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  event       Event             @relation(fields: [eventId], references: [id])
+  vehicle     Vehicle?          @relation(fields: [vehicleId], references: [id])
+  participant EventParticipant? @relation(fields: [participantId], references: [id])
+  slot        ParkingSlot?      @relation(fields: [slotId], references: [id])
+  incidents   EventIncident[]
+
+  @@unique([eventId, vehicleCode])
+  @@index([eventId])
+  @@index([vehicleCode])
+  @@index([plateNumber])
+  @@index([eventId, plateKey])
+}
+
+model EventIncident {
+  id                       String              @id @default(uuid())
+  eventId                  String
+  eventVehicleId           String
+  interactionId            String              @unique
+  category                 IncidentCategory
+  severity                 IncidentSeverity
+  status                   IncidentStatus      @default(OPEN)
+  description              String
+  aiSummary                String?
+  responseDeadline         DateTime?
+  driverNotifiedAt         DateTime?
+  driverNotificationStatus NotificationStatus?
+  driverRespondedAt        DateTime?
+  escalatedAt              DateTime?
+  escalationReason         EscalationReason?
+  resolvedAt               DateTime?
+  resolvedById             String?
+  managementNotes          String?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  event        Event         @relation(fields: [eventId], references: [id])
+  eventVehicle EventVehicle  @relation(fields: [eventVehicleId], references: [id])
+  interaction  QRInteraction @relation(fields: [interactionId], references: [id])
+  resolvedBy   EventStaff?   @relation(fields: [resolvedById], references: [id])
+}
+
+/// A driver who agreed (at an event gate) to be remembered for 12 months, so later PakLink events do not
+/// ask for their number again. The number is encrypted; `phoneHash` is a keyed hash used only for matching.
+model KnownDriver {
+  id             String    @id @default(uuid())
+  plateKey       String
+  phoneHash      String
+  phoneEncrypted String
+  consentedAt    DateTime  @default(now())
+  /// Fixed at consent time (consent + 12 months); using the record does not extend it.
+  expiresAt      DateTime
+  lastUsedAt     DateTime?
+  /// Secret in the "forget me" link texted to the driver.
+  forgetToken    String    @unique
+
+  @@unique([plateKey, phoneHash])
+  @@index([plateKey])
+  @@index([expiresAt])
+}

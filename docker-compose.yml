@@ -1,0 +1,70 @@
+# ParkLink local infrastructure.
+#
+# Credentials and host ports are NOT hardcoded here: `npm run dev` / `npm run infra:up`
+# derive them from DATABASE_URL and REDIS_URL in be/.env (see scripts/lib/env.mjs),
+# so the backend and the containers can never drift apart.
+
+name: parklink
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: parklink-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?run via npm scripts or set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run via npm scripts or set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?run via npm scripts or set POSTGRES_DB}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - parklink-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: parklink-redis-server
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?run via npm scripts or set REDIS_PASSWORD}", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - parklink-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" --no-auth-warning ping | grep PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+
+  # Plate-recognition service (PaddleOCR). Heavy image (~2 GB), so it is opt-in:
+  #   npm run dev -- --with-ocr
+  ocr:
+    profiles: ["ocr"]
+    build:
+      context: ./OCR-Service
+    container_name: parklink-ocr
+    restart: unless-stopped
+    ports:
+      - "${OCR_PORT:-8000}:8000"
+    volumes:
+      # PaddleOCR downloads its models on first start from a slow mirror; keeping them in a
+      # volume means recreated containers (e.g. after a code change) start in seconds.
+      - parklink-ocr-models:/root/.paddleocr
+    # PaddleOCR loads (and on first start downloads) its models before uvicorn listens.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/docs')"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
+volumes:
+  parklink-postgres-data:
+  parklink-redis-data:
+  parklink-ocr-models:
