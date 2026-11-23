@@ -114,32 +114,43 @@ const resetPassword = async (phoneNumber: string, otp: string, newPassword: stri
     await authRepository.revokeAllUserSessions(user.id);
 };
 
-const refresh = async (refreshToken: string, userAgent?: string, ipAddress?: string) => {
+/** How long a replaced refresh token is still accepted, for requests that were already in flight when it was rotated. */
+const REFRESH_GRACE_MS = 2 * 60 * 1000;
+
+/**
+ * Exchanges a refresh token for a new access token and rotates the refresh token. `refreshToken` is null when the
+ * caller presented a token that had just been replaced (two requests raced): it then only gets an access token and
+ * keeps the newer refresh cookie it already has, so concurrent tabs or retries never sign each other out.
+ */
+const refresh = async (refreshToken: string, userAgent?: string, ipAddress?: string): Promise<{ accessToken: string; refreshToken: string | null }> => {
     const refreshTokenHash = hashRefreshToken(refreshToken);
     const session = await authRepository.findSessionByHash(refreshTokenHash);
 
-    if (!session || session.revokedAt || session.expiresAt < new Date()) {
-        console.log("session", session);
-        console.log("session", session?.revokedAt?.toLocaleDateString());
-        console.log("session", session?.expiresAt.toLocaleTimeString());
+    if (!session) {
+        const rotated = await authRepository.findSessionByPreviousHash(refreshTokenHash);
+        const withinGrace = rotated?.rotatedAt && Date.now() - rotated.rotatedAt.getTime() < REFRESH_GRACE_MS;
+        if (rotated && withinGrace && !rotated.revokedAt && rotated.expiresAt > new Date()) {
+            return { accessToken: generateAccessToken(rotated.userId, rotated.id, "user"), refreshToken: null };
+        }
+        throw new Error("Invalid or expired refresh token");
+    }
+    if (session.revokedAt || session.expiresAt < new Date()) {
         throw new Error("Invalid or expired refresh token");
     }
 
-
-
-    // Update the existing session (Rotation) rather than creating a new one every 15 minutes
+    // Rotate in place rather than creating a new session every 15 minutes
     const newRefreshToken = generateRefreshToken();
-    const newRefreshTokenHash = hashRefreshToken(newRefreshToken);
     const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
 
     const updatedSession = await authRepository.updateSession(session.id, {
-        refreshTokenHash: newRefreshTokenHash,
+        refreshTokenHash: hashRefreshToken(newRefreshToken),
+        previousRefreshTokenHash: refreshTokenHash,
+        rotatedAt: new Date(),
         expiresAt,
         lastUsedAt: new Date(),
         ...(userAgent !== undefined && { userAgent }),
         ...(ipAddress !== undefined && { ipAddress }),
     });
-
     const accessToken = generateAccessToken(session.userId, updatedSession.id, "user");
 
     return { accessToken, refreshToken: newRefreshToken };

@@ -16,4 +16,6 @@ export type CreateSessionInput = {
 export type UpdateSessionInput = Partial<CreateSessionInput> & {
     lastUsedAt?: Date;
     revokedAt?: Date;
+    previousRefreshTokenHash?: string;
+    rotatedAt?: Date;
 };

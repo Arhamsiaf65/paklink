@@ -15,6 +15,19 @@ const windowClients = () => self.clients.matchAll({ type: "window", includeUncon
 
 const isShowing = (client, path) => new URL(client.url).pathname === path;
 
+/** A call stops ringing after this long (the server also stops holding it), so a stale "Answer" never lingers. */
+const RING_DURATION_MS = 60_000;
+const RING_VIBRATION = [500, 250, 500, 250, 500, 250, 500, 250, 500];
+
+const closeAfter = (tag, delayMs) =>
+  new Promise((resolve) => {
+    setTimeout(async () => {
+      const shown = await self.registration.getNotifications({ tag });
+      shown.forEach((notification) => notification.close());
+      resolve();
+    }, delayMs);
+  });
+
 self.addEventListener("push", (event) => {
   const payload = readPayload(event);
 
@@ -24,7 +37,7 @@ self.addEventListener("push", (event) => {
       const alreadyOnScreen = clients.some((client) => client.focused && isShowing(client, payload.url));
       if (alreadyOnScreen) return undefined;
 
-      return self.registration.showNotification(payload.title, {
+      const shown = self.registration.showNotification(payload.title, {
         body: payload.body,
         icon: "/logo-light.png",
         badge: "/logo-light.png",
@@ -32,7 +45,10 @@ self.addEventListener("push", (event) => {
         tag: payload.tag,
         renotify: Boolean(payload.tag),
         data: { url: payload.url },
+        // A call stays on screen, vibrates like a ring and offers one tap to answer.
+        ...(payload.ring ? { requireInteraction: true, vibrate: RING_VIBRATION, actions: [{ action: "answer", title: "Answer" }], silent: false } : {}),
       });
+      return payload.ring && payload.tag ? shown.then(() => closeAfter(payload.tag, RING_DURATION_MS)) : shown;
     }),
   );
 });

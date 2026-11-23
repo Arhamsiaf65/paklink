@@ -12,6 +12,33 @@ test.describe("Backend health", () => {
 });
 
 test.describe("User authentication API", () => {
+  test("two refreshes racing with the same cookie both succeed, so a second tab or retry never signs the user out", async ({ request, playwright, baseURL }) => {
+    const user = await registerUser(request);
+    const login = await request.post("/api/auth/signin", { data: { identifier: user.phoneNumber, password: user.password } });
+    expect(login.status(), await login.text()).toBe(200);
+    const oldRefreshCookie = (await request.storageState()).cookies.find((cookie) => cookie.name === "refreshToken")!.value;
+
+    // The first call rotates the token; the second still carries the old one, as a request already in flight would.
+    const first = await request.post("/api/auth/refresh");
+    expect(first.status(), await first.text()).toBe(200);
+    const second = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Cookie: `refreshToken=${oldRefreshCookie}` } });
+    const raced = await second.post("/api/auth/refresh");
+    expect(raced.status(), await raced.text()).toBe(200);
+    expect((await raced.json()).accessToken).toEqual(expect.any(String));
+    // The racing call must not hand out a second refresh cookie: it would replace the newer one the browser holds.
+    expect(raced.headers()["set-cookie"] ?? "").not.toContain("refreshToken");
+    await second.dispose();
+
+    // The browser that won keeps working with its newer cookie.
+    expect((await request.post("/api/auth/refresh")).status()).toBe(200);
+  });
+
+  test("a refresh token that was replaced long ago, or never existed, is refused", async ({ playwright, baseURL }) => {
+    const stranger = await playwright.request.newContext({ baseURL, extraHTTPHeaders: { Cookie: "refreshToken=not-a-real-token" } });
+    expect((await stranger.post("/api/auth/refresh")).status()).toBe(401);
+    await stranger.dispose();
+  });
+
   test("signup via OTP, sign in, read profile, refresh and log out", async ({ request }) => {
     const user = await registerUser(request);
     const accessToken = await signIn(request, user);

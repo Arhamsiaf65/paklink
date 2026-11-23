@@ -174,6 +174,7 @@ const alertOwnerOfIncomingCall = async (callId: string, interactionId: string, o
     pushService.notifyOwnerOfChat(interaction.ownerUserId, interaction.ownerToken, {
         title: "Incoming call on PakLink",
         body: "Someone at your vehicle is calling you. Tap to answer.",
+        ring: true,
     });
 
     const ownerPhone = interaction.owner?.phoneNumber;

@@ -127,7 +127,10 @@ const refresh = async (req: Request, res: Response) => {
         const tokens = await authService.refresh(refreshToken, userAgent, ipAddress);
 
         res.cookie("accessToken", tokens.accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 }); // 15 mins
-        res.cookie("refreshToken", tokens.refreshToken, { ...COOKIE_OPTIONS, maxAge: 30 * 24 * 60 * 60 * 1000 }); // 30 days
+        // Null when this call raced a rotation: the browser already holds the newer refresh cookie, so leave it be.
+        if (tokens.refreshToken) {
+            res.cookie("refreshToken", tokens.refreshToken, { ...COOKIE_OPTIONS, maxAge: 30 * 24 * 60 * 60 * 1000 }); // 30 days
+        }
 
         res.status(200).json({
             message: "Token refreshed successfully",

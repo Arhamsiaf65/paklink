@@ -1,5 +1,6 @@
 import { QueryProvider } from "@/providers/query-provider";
 import { AntdProvider } from "@/providers/antd-provider";
+import { SessionKeepAlive } from "@/providers/session-keep-alive";
 
 /**
  * Single composition root for all app-wide providers. New global providers
@@ -8,7 +9,10 @@ import { AntdProvider } from "@/providers/antd-provider";
 export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <AntdProvider>
-      <QueryProvider>{children}</QueryProvider>
+      <QueryProvider>
+        <SessionKeepAlive />
+        {children}
+      </QueryProvider>
     </AntdProvider>
   );
 }

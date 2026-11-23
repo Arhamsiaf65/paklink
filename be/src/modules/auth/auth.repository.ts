@@ -53,6 +53,8 @@ const updateProfile = async (id: string, data: { displayName?: string; phoneNumb
     });
 };
 
+const MAX_ACTIVE_SESSIONS = 5;
+
 const createSession = async (data: CreateSessionInput) => {
     return prisma.$transaction(async (tx) => {
         // Find active sessions for this user
@@ -65,10 +67,9 @@ const createSession = async (data: CreateSessionInput) => {
             orderBy: { createdAt: 'asc' },
         });
 
-        // If user already has 3 or more active sessions, revoke the oldest ones
-        // We leave 2 active sessions so the newly created one brings the total to 3
-        if (activeSessions.length >= 3) {
-            const sessionsToRevoke = activeSessions.slice(0, activeSessions.length - 2);
+        // Keep at most MAX_ACTIVE_SESSIONS devices signed in (browser, installed app, other phones); the oldest are signed out.
+        if (activeSessions.length >= MAX_ACTIVE_SESSIONS) {
+            const sessionsToRevoke = activeSessions.slice(0, activeSessions.length - (MAX_ACTIVE_SESSIONS - 1));
             for (const session of sessionsToRevoke) {
                 await tx.authSession.update({
                     where: { id: session.id },
@@ -89,6 +90,11 @@ const findSessionByHash = async (refreshTokenHash: string) => {
         where: { refreshTokenHash },
         include: { user: true },
     });
+};
+
+/** The session whose refresh token was replaced by this one; see `previousRefreshTokenHash` in the schema. */
+const findSessionByPreviousHash = async (previousRefreshTokenHash: string) => {
+    return prisma.authSession.findFirst({ where: { previousRefreshTokenHash } });
 };
 
 const revokeSession = async (id: string) => {
@@ -146,6 +152,7 @@ export default {
     updatePassword,
     createSession,
     findSessionByHash,
+    findSessionByPreviousHash,
     revokeSession,
     updateSession,
     revokeAllUserSessions,

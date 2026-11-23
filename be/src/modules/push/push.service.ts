@@ -43,14 +43,27 @@ export interface PushPayload {
     url?: string;
     /** Notifications sharing a tag replace each other instead of stacking. */
     tag?: string;
+    /** A live call: shown as a persistent, vibrating "Answer" notification instead of a quiet one. */
+    ring?: boolean;
 }
+
+/** How a push is delivered. Calls must arrive now or not at all; everything else may wait a little. */
+interface DeliveryOptions {
+    /** Seconds the push service keeps trying while the phone is off or offline. */
+    ttl: number;
+    /** "high" wakes a dozing phone at once; "normal" may be batched for minutes. */
+    urgency: "high" | "normal";
+}
+
+const CALL_DELIVERY: DeliveryOptions = { ttl: 60, urgency: "high" };
+const CHAT_DELIVERY: DeliveryOptions = { ttl: 24 * 60 * 60, urgency: "normal" };
 
 /**
  * Best-effort: push failures (expired/revoked subscriptions) are logged and
  * pruned, never thrown — a notification channel should never break the
  * primary action (e.g. sending a chat message) it's attached to.
  */
-const sendPushToUser = async (userId: string, payload: PushPayload) => {
+const sendPushToUser = async (userId: string, payload: PushPayload, delivery: DeliveryOptions = payload.ring ? CALL_DELIVERY : CHAT_DELIVERY) => {
     if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) return;
 
     const subscriptions = await prisma.pushSubscription.findMany({ where: { userId } });
@@ -60,7 +73,8 @@ const sendPushToUser = async (userId: string, payload: PushPayload) => {
             try {
                 await webpush.sendNotification(
                     { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-                    JSON.stringify(payload)
+                    JSON.stringify(payload),
+                    { TTL: delivery.ttl, urgency: delivery.urgency }
                 );
             } catch (error: any) {
                 if (error.statusCode === 404 || error.statusCode === 410) {
@@ -78,7 +92,7 @@ const sendPushToUser = async (userId: string, payload: PushPayload) => {
  * share a tag and link straight to it; the service worker skips them while that chat is on screen.
  * Fire-and-forget: the caller's primary action never waits on, or fails because of, a push.
  */
-const notifyOwnerOfChat = (ownerUserId: string | null, ownerToken: string | null, content: Pick<PushPayload, "title" | "body">) => {
+const notifyOwnerOfChat = (ownerUserId: string | null, ownerToken: string | null, content: Pick<PushPayload, "title" | "body" | "ring">) => {
     // Interactions without an account-holding owner (or an owner link) have nobody to push to.
     if (!ownerUserId || !ownerToken) return;
     const url = `/contact/o/${ownerToken}`;

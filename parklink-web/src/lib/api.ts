@@ -13,6 +13,12 @@ export const api = axios.create({
   },
 });
 
+/** True when the server answered that the session is over (401/403), as opposed to the request simply not getting through. */
+const isSessionRefusal = (error: unknown): boolean => {
+    const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+    return status === 401 || status === 403;
+};
+
 // Variables to handle token refresh concurrency
 let isRefreshing = false;
 let failedQueue: { resolve: (token: string) => void; reject: (error: unknown) => void }[] = [];
@@ -100,15 +106,17 @@ api.interceptors.response.use(
                 return api(originalRequest);
                 
             } catch (refreshError) {
-                // Refresh failed (e.g., refresh token expired)
                 processQueue(refreshError, null);
-                useAuthStore.getState().clearAuth();
-                
-                // Redirect to login if on client side
-                if (typeof window !== 'undefined') {
-                    window.location.href = '/sign-in';
+
+                // Only the server refusing the refresh token ends the session. A dropped connection, a phone
+                // waking from sleep or a server that is starting up must not sign the user out of the installed app.
+                if (isSessionRefusal(refreshError)) {
+                    useAuthStore.getState().clearAuth();
+                    if (typeof window !== 'undefined') {
+                        window.location.href = '/sign-in';
+                    }
                 }
-                
+
                 return Promise.reject(refreshError);
             } finally {
                 isRefreshing = false;
