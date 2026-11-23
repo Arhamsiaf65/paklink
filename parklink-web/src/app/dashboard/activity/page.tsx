@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Empty, Table, Tabs, Tag, type TableProps } from "antd";
+import { Card, Empty, Tabs, Tag, type TableProps } from "antd";
 import { MessageOutlined, PhoneOutlined, WarningOutlined } from "@ant-design/icons";
 import type { ReactNode } from "react";
+import { AppTable } from "@/components/ui/app-table";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { LinkButton } from "@/components/ui/link-button";
@@ -126,8 +127,7 @@ export default function DashboardActivityPage() {
       />
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={COLUMNS}
           dataSource={visible}

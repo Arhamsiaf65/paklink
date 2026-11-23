@@ -23,10 +23,10 @@ interface PageHeaderProps {
 /** Breadcrumb, page title and one-line description that open every app page. */
 export function PageHeader({ title, subtitle, breadcrumb, homeHref = "/dashboard", actions, className }: PageHeaderProps) {
   return (
-    <header className={cn("mb-6", className)}>
+    <header className={cn("mb-4 lg:mb-6", className)}>
       {breadcrumb && (
         <Breadcrumb
-          className="mb-3"
+          className="mb-3 !hidden lg:!block"
           items={[
             {
               title: (
@@ -45,10 +45,10 @@ export function PageHeader({ title, subtitle, breadcrumb, homeHref = "/dashboard
           ]}
         />
       )}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 lg:gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] md:text-[32px] font-semibold leading-tight text-text">{title}</h1>
-          {subtitle && <p className="mt-1.5 text-base text-text-dim">{subtitle}</p>}
+          <h1 className="text-2xl md:text-[32px] font-semibold leading-tight text-text">{title}</h1>
+          {subtitle && <p className="mt-1 text-[15px] lg:mt-1.5 lg:text-base text-text-dim">{subtitle}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

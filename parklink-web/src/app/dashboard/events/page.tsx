@@ -3,8 +3,9 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Button, Card, Col, Empty, Form, Input, Modal, Radio, Row, Table, Tooltip, type TableProps } from "antd";
+import { Button, Card, Col, Empty, Form, Input, Modal, Radio, Row, Tooltip, type TableProps } from "antd";
 import { PlusOutlined, SettingOutlined } from "@ant-design/icons";
+import { AppTable } from "@/components/ui/app-table";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { LinkButton } from "@/components/ui/link-button";
@@ -211,8 +212,7 @@ function EventsPageContent() {
       />
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={COLUMNS}
           dataSource={events}

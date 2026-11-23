@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Avatar, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Table, Tooltip, type TableProps } from "antd";
+import { Avatar, Button, Card, Empty, Form, Input, Modal, Popconfirm, Select, Tooltip, type TableProps } from "antd";
 import { DeleteOutlined, UserAddOutlined } from "@ant-design/icons";
+import { AppTable } from "@/components/ui/app-table";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { useContacts, useCreateContact, useDeleteContact } from "@/hooks/use-contacts";
@@ -136,8 +137,7 @@ export default function ContactsPage() {
 
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={COLUMNS}
           dataSource={contacts}

@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { Button, Card, Empty, Form, Input, Modal, Table, Tabs, type TableProps } from "antd";
+import { Button, Card, Empty, Form, Input, Modal, Tabs, type TableProps } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { EventPageHeader } from "@/components/events/event-page-header";
+import { AppTable } from "@/components/ui/app-table";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { StatusTag } from "@/components/ui/status-tag";
 import { useEventVehicles, useRegisterEventVehicle } from "@/hooks/use-event-vehicles";
@@ -125,8 +126,7 @@ export default function EventVehiclesPage() {
       />
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={COLUMNS}
           dataSource={visible}

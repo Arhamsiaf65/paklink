@@ -2523,3 +2523,141 @@ input:-webkit-autofill:focus {
 .ant-table-wrapper .ant-table-pagination.ant-pagination {
     padding-inline: 20px;
 }
+
+/* ============================================================
+   MOBILE APP FEEL (phones and small tablets)
+   The dashboards behave like a native app below 1024px: a compact top bar, a bottom tab bar,
+   bottom sheets instead of centred dialogs, cards instead of wide tables, finger-sized controls
+   and the notch / home-indicator safe areas respected.
+   ============================================================ */
+:root {
+    --tabbar-height: 64px;
+}
+
+@media (max-width: 1023px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+    body {
+        -webkit-tap-highlight-color: transparent;
+        overscroll-behavior-y: none;
+    }
+
+    /* Top bar sits below the status bar / notch. */
+    .ant-layout-header.app-bar {
+        height: calc(56px + env(safe-area-inset-top)) !important;
+        padding-top: env(safe-area-inset-top);
+        line-height: normal;
+    }
+    /* Content clears the tab bar and the home indicator. */
+    .app-content {
+        padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 24px) !important;
+    }
+    .mobile-tab-bar {
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* 16px inputs stop iOS from zooming the page on focus; 44px controls are comfortable to hit. */
+    .ant-input,
+    .ant-input-affix-wrapper input,
+    .ant-input-number-input,
+    .ant-select-content,
+    .ant-select-selection-search-input,
+    .ant-picker-input input,
+    textarea.ant-input {
+        font-size: 16px !important;
+    }
+    .ant-btn:not(.ant-btn-sm):not(.ant-btn-icon-only) {
+        min-height: 44px;
+    }
+    .ant-btn:active {
+        transform: scale(0.98);
+    }
+
+    /* Dialogs rise from the bottom edge as sheets. */
+    .ant-modal-wrap {
+        display: flex;
+        align-items: flex-end;
+    }
+    .ant-modal {
+        top: auto !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding-bottom: 0 !important;
+        transform-origin: 50% 100%;
+    }
+    .ant-modal .ant-modal-content {
+        border-radius: 24px 24px 0 0;
+        padding-bottom: calc(20px + env(safe-area-inset-bottom));
+        max-height: 92dvh;
+        overflow-y: auto;
+    }
+    .mobile-sheet.ant-drawer-bottom .ant-drawer-content {
+        border-radius: 24px 24px 0 0;
+        max-height: 88dvh;
+    }
+    .mobile-sheet .ant-drawer-body {
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+
+    /* Swipeable pill rows (event sections) hide their scrollbar. */
+    .scroll-chips {
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .scroll-chips::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* Data tables become stacked cards on phones: each cell shows its column heading as a label. */
+@media (max-width: 767px) {
+    .app-table .ant-table-thead,
+    .app-table colgroup {
+        display: none;
+    }
+    .app-table .ant-table-content,
+    .app-table .ant-table-body {
+        overflow: visible !important;
+    }
+    .app-table table,
+    .app-table tbody,
+    .app-table tr {
+        display: block;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+    .app-table tbody > tr.ant-table-row {
+        padding: 10px 16px;
+        border-bottom: 1px solid var(--line);
+    }
+    .app-table tbody > tr.ant-table-row:last-child {
+        border-bottom: 0;
+    }
+    .app-table td.ant-table-cell {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 6px 0 !important;
+        border: 0 !important;
+        text-align: right !important;
+        white-space: normal !important;
+        position: static !important;
+        background: transparent !important;
+    }
+    .app-table td.ant-table-cell[data-label]::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        font-size: 13px;
+        color: var(--text-dim);
+        text-align: left;
+    }
+    .app-table td.ant-table-cell:not([data-label]) {
+        justify-content: flex-end;
+    }
+    .app-table .ant-table-placeholder td.ant-table-cell {
+        justify-content: center;
+    }
+}

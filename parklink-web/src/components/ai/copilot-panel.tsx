@@ -114,7 +114,7 @@ export function CopilotPanel({ eventId }: { eventId: string }) {
           aria-label="Ask PakLink Copilot"
           icon={<RobotOutlined />}
           onClick={() => setOpen(true)}
-          className="!fixed !bottom-6 !right-6 !z-40 !h-14 !w-14 !text-2xl shadow-lg"
+          className="!fixed !bottom-[calc(var(--tabbar-height)+env(safe-area-inset-bottom)+16px)] lg:!bottom-6 !right-4 lg:!right-6 !z-20 !h-14 !w-14 !text-2xl shadow-lg"
         />
       </Tooltip>
 
@@ -126,7 +126,7 @@ export function CopilotPanel({ eventId }: { eventId: string }) {
         }
         open={open}
         onClose={() => setOpen(false)}
-        size={460}
+        size="min(460px, 100vw)"
         extra={
           messages.length > 0 && (
             <Tooltip title="Start a new conversation">

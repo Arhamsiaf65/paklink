@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { useParams } from "next/navigation";
-import { Avatar, Button, Card, Empty, Form, Input, Modal, Select, Table, Tag, type TableProps } from "antd";
+import { Avatar, Button, Card, Empty, Form, Input, Modal, Select, Tag, type TableProps } from "antd";
 import { SafetyOutlined, ScanOutlined, SettingOutlined, UserAddOutlined } from "@ant-design/icons";
 import type { ReactNode } from "react";
 import { EventPageHeader } from "@/components/events/event-page-header";
+import { AppTable } from "@/components/ui/app-table";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { useCreateEventStaff, useEventStaff } from "@/hooks/use-event-staff";
 import { formatDate } from "@/lib/dates";
@@ -51,10 +52,17 @@ function AddStaffModal({ eventId, open, onClose }: { eventId: string; open: bool
   const [form] = Form.useForm<NewEventStaffMember>();
   const createStaff = useCreateEventStaff(eventId);
 
-  const submit = async (values: NewEventStaffMember) => {
-    await createStaff.mutateAsync({ ...values, name: values.name.trim() });
-    form.resetFields();
-    onClose();
+  // Errors (e.g. phone number already registered) are reported by the hook; the modal stays open to fix them.
+  const submit = (values: NewEventStaffMember) => {
+    createStaff.mutate(
+      { ...values, name: values.name.trim() },
+      {
+        onSuccess: () => {
+          form.resetFields();
+          onClose();
+        },
+      },
+    );
   };
 
   return (
@@ -133,8 +141,7 @@ export default function EventStaffPage() {
       />
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={COLUMNS}
           dataSource={staff}

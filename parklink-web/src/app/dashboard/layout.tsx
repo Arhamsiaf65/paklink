@@ -51,6 +51,9 @@ const NAV_SECTIONS: NavSection[] = [
   { title: "Website", items: [{ href: "/", label: "Visit website", icon: <GlobalOutlined /> }] },
 ];
 
+/** The four places a driver goes most; the rest is behind "More" on phones. */
+const MOBILE_TAB_HREFS = ["/dashboard", "/dashboard/assets", "/dashboard/events", "/dashboard/activity"];
+
 function notificationTitle(notification: OwnerNotification): string {
   if (notification.kind === "EVENT_INCIDENT") return "An issue was reported with your vehicle";
   return notification.active ? "Someone is waiting for your reply" : "Someone contacted you about your vehicle";
@@ -104,6 +107,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       profileHref="/dashboard/profile"
       onLogout={logout}
       homeHref="/dashboard"
+      mobileTabHrefs={MOBILE_TAB_HREFS}
       headerActions={
         <>
           <ScanButton />

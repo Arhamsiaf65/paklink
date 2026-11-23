@@ -13,6 +13,7 @@ import {
   SettingOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shell";
 import { StatusTag } from "@/components/ui/status-tag";
 import { useEventDashboard } from "@/hooks/use-event-dashboard";
@@ -65,7 +66,27 @@ export function EventPageHeader({ eventId, title, subtitle, actions }: EventPage
         actions={actions}
         className="!mb-4"
       />
-      <nav aria-label="Event sections" className="mb-6">
+      {/* Phones: a swipeable row of pills (like app tabs) instead of a menu that folds into "...". */}
+      <nav aria-label="Event sections" className="mb-4 lg:hidden">
+        <ul className="scroll-chips -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {SECTIONS.map(({ path, label, icon }) => (
+            <li key={path} className="shrink-0">
+              <Link
+                href={`${basePath}${path}`}
+                aria-current={path === section.path ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors",
+                  path === section.path ? "border-primary bg-primary text-white" : "border-line bg-card text-text",
+                )}
+              >
+                {icon}
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <nav aria-label="Event sections" className="mb-6 hidden lg:block">
         <Menu
           mode="horizontal"
           selectedKeys={[section.path]}

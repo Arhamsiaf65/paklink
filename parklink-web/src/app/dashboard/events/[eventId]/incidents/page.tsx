@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import { Button, Card, Descriptions, Empty, Input, Modal, Table, Tabs, type TableProps } from "antd";
+import { Button, Card, Descriptions, Empty, Input, Modal, Tabs, type TableProps } from "antd";
 import { CheckOutlined, EyeOutlined } from "@ant-design/icons";
 import { EventPageHeader } from "@/components/events/event-page-header";
+import { AppTable } from "@/components/ui/app-table";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { SeverityTag, StatusTag, statusLabel } from "@/components/ui/status-tag";
 import { useEventIncidents, useResolveIncident } from "@/hooks/use-event-incidents";
@@ -154,8 +155,7 @@ export default function EventIncidentsPage() {
       />
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={columns}
           dataSource={visible}

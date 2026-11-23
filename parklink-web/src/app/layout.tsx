@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { fontMono, fontSans } from "@/config/fonts";
 import { AppProviders } from "@/providers/app-providers";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -10,6 +10,17 @@ export const metadata: Metadata = {
   title: "PakLink — Anonymous Vehicle Contact",
   description:
     "PakLink connects security teams and event staff to vehicle owners in seconds, without ever exposing a phone number.",
+};
+
+/** Edge-to-edge on notched phones (safe areas are handled in CSS) and a browser bar that matches the app. */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0D1B30" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

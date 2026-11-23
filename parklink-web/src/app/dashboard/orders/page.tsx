@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Empty, Table, Tabs, Tooltip, type TableProps } from "antd";
+import { Card, Empty, Tabs, Tooltip, type TableProps } from "antd";
 import { CreditCardOutlined, DollarOutlined, ShoppingCartOutlined } from "@ant-design/icons";
+import { AppTable } from "@/components/ui/app-table";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { LinkButton } from "@/components/ui/link-button";
@@ -102,8 +103,7 @@ export default function OrdersPage() {
       <Tabs activeKey={filter} onChange={(key) => setFilter(key as OrderFilter)} items={tabs} />
 
       <Card styles={{ body: { padding: 0 } }}>
-        <Table
-          className="paklink-table"
+        <AppTable
           rowKey="id"
           columns={COLUMNS}
           dataSource={visible}
