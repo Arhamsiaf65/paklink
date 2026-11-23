@@ -10,6 +10,9 @@ import type QrScanner from "qr-scanner";
  */
 export type ScannerState = "idle" | "starting" | "scanning" | "insecure" | "denied" | "no-camera" | "error";
 
+/** A camera that has not produced a picture by then is treated as failed, so the viewfinder never hangs on "starting". */
+const START_TIMEOUT_MS = 12_000;
+
 const isPermissionError = (error: unknown) =>
   (error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError")) ||
   (typeof error === "string" && /permission|denied|not allowed/i.test(error));
@@ -57,7 +60,12 @@ export function useQrScanner(onDecode: (text: string) => void) {
         returnDetailedScanResult: true,
       });
       scannerRef.current = scanner;
-      await scanner.start();
+      // Go live on the first real frame; some phones resolve start() late but already show the picture.
+      video.addEventListener("playing", () => scannerRef.current === scanner && setState("scanning"), { once: true });
+      await Promise.race([
+        scanner.start(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("camera start timed out")), START_TIMEOUT_MS)),
+      ]);
       setState("scanning");
     } catch (error) {
       console.error("[scanner] could not start the camera", error);
@@ -67,7 +75,19 @@ export function useQrScanner(onDecode: (text: string) => void) {
     }
   }, []);
 
+  /** Reads a QR from a photo (the phone's own camera app), for when live scanning is unavailable. Resolves false if none is found. */
+  const scanPhoto = useCallback(async (file: File): Promise<boolean> => {
+    try {
+      const { default: Scanner } = await import("qr-scanner");
+      const result = await Scanner.scanImage(file, { returnDetailedScanResult: true });
+      onDecodeRef.current(result.data);
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   useEffect(() => () => scannerRef.current?.destroy(), []);
 
-  return { videoRef, state, start, stop };
+  return { videoRef, state, start, stop, scanPhoto };
 }

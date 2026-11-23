@@ -69,6 +69,10 @@ model AdminSession {
   id               String    @id @default(uuid())
   adminId          String
   refreshTokenHash String    @unique
+  /// The token this one replaced. A second request that was already in flight with it (another tab, the installed app,
+  /// a retry after a flaky connection) is still honoured for a short grace period instead of signing the user out.
+  previousRefreshTokenHash String?
+  rotatedAt        DateTime?
   expiresAt        DateTime
   createdAt        DateTime  @default(now())
   lastUsedAt       DateTime?
@@ -87,6 +91,8 @@ model Sticker {
   code           String          @unique
   userId         String
   assetId        String?
+  /** The order that issued this sticker; null for stickers created before orders were linked. */
+  orderId        String?
   plan           StickerPlan     @default(SIMPLE)
   status         StickerStatus   @default(AVAILABLE)
   purchasedAt    DateTime        @default(now())
@@ -94,9 +100,11 @@ model Sticker {
   qrInteractions QRInteraction[]
   asset          Asset?          @relation(fields: [assetId], references: [id])
   user           User            @relation(fields: [userId], references: [id])
+  order          Order?          @relation(fields: [orderId], references: [id])
 
   @@index([userId])
   @@index([assetId])
+  @@index([orderId])
   @@index([status])
 }
 
@@ -410,6 +418,10 @@ model AuthSession {
   id               String    @id @default(uuid())
   userId           String
   refreshTokenHash String    @unique
+  /// The token this one replaced. A second request already in flight with it (another tab, the installed app, a retry
+  /// after a flaky connection) is still honoured for a short grace period instead of signing the user out.
+  previousRefreshTokenHash String?
+  rotatedAt        DateTime?
   expiresAt        DateTime
   createdAt        DateTime  @default(now())
   lastUsedAt       DateTime?
@@ -421,6 +433,7 @@ model AuthSession {
   @@index([userId])
   @@index([expiresAt])
   @@index([userId, revokedAt, expiresAt])
+  @@index([previousRefreshTokenHash])
 }
 
 model Order {
@@ -436,8 +449,18 @@ model Order {
   // (whose metadata.orderId must match, so one intent can never confirm two orders).
   stripePaymentIntentId String?
   createdAt             DateTime      @default(now())
+  /// The sticker artwork the customer chose; the admin prints the stickers in this design.
+  design                StickerDesign   @default(CLASSIC)
+  /// Where the parcel is, from printing to the customer's door. Independent of payment: cash orders are printed and sent before the cash is collected.
+  fulfilment            OrderFulfilment @default(NEW)
+  printedAt             DateTime?
+  dispatchedAt          DateTime?
+  deliveredAt           DateTime?
+  courier               String?
+  trackingNumber        String?
 
-  user User @relation(fields: [userId], references: [id])
+  user     User      @relation(fields: [userId], references: [id])
+  stickers Sticker[]
 
   @@index([stripePaymentIntentId])
 }
@@ -473,6 +496,19 @@ enum StickerStatus {
 enum PaymentMethod {
   STRIPE
   COD
+}
+
+enum StickerDesign {
+  CLASSIC
+  TEAL
+  MIDNIGHT
+}
+
+enum OrderFulfilment {
+  NEW
+  PRINTED
+  DISPATCHED
+  DELIVERED
 }
 
 enum OrderStatus {

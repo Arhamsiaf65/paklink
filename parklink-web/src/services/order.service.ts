@@ -1,6 +1,9 @@
 import { api } from "@/lib/api";
+import type { StickerDesignId } from "@/constants/sticker-designs";
 
 export type OrderStatus = "PENDING" | "PAID" | "PROCESSING" | "COMPLETED";
+/** Where the parcel is: printed by PakLink, with a courier, at the door. */
+export type OrderFulfilment = "NEW" | "PRINTED" | "DISPATCHED" | "DELIVERED";
 
 export interface StickerOrder {
   id: string;
@@ -11,6 +14,13 @@ export interface StickerOrder {
   status: OrderStatus;
   paymentMethod: "STRIPE" | "COD";
   totalAmount: number;
+  design: StickerDesignId;
+  fulfilment: OrderFulfilment;
+  courier?: string | null;
+  trackingNumber?: string | null;
+  printedAt?: string | null;
+  dispatchedAt?: string | null;
+  deliveredAt?: string | null;
 }
 
 export const fetchOrderList = async (): Promise<StickerOrder[]> => (await api.get("/orders")).data.orders ?? [];
@@ -23,6 +33,7 @@ export interface NewOrder {
   quantity: number;
   deliveryAddress: string;
   paymentMethod: StickerOrder["paymentMethod"];
+  design: StickerDesignId;
 }
 
 /** Card orders come back with a Stripe PaymentIntent secret to finish payment in the browser. */

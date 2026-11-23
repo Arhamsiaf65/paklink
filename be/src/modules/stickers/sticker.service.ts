@@ -17,6 +17,9 @@ const activateSticker = async (userId: string, stickerId: string) => {
         throw new AppError("Unauthorized", 403);
     }
 
+    if (sticker.order?.status === "PENDING") {
+        throw new AppError("This sticker becomes available once its order is paid", 403);
+    }
     if (sticker.status !== "AVAILABLE") {
         throw new AppError(`Sticker cannot be activated (current status: ${sticker.status})`, 400);
     }

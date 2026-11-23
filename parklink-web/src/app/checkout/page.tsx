@@ -9,6 +9,8 @@ import { useTheme } from "next-themes";
 import { Button, Card, Col, Descriptions, Divider, Form, Input, Radio, Result, Row, Steps } from "antd";
 import { CreditCardOutlined, DollarOutlined, EnvironmentOutlined } from "@ant-design/icons";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
+import { StickerDesignPicker } from "@/components/stickers/sticker-design-picker";
+import { DEFAULT_STICKER_DESIGN, type StickerDesignId } from "@/constants/sticker-designs";
 import { PublicLayout } from "@/components/layout/public-layout";
 import { LinkButton } from "@/components/ui/link-button";
 import { FAMILY_BUNDLE, STICKER_PLANS } from "@/constants/pricing";
@@ -27,6 +29,7 @@ type CheckoutStep = 0 | 1 | 2;
 interface DetailsFormValues {
   deliveryAddress: string;
   paymentMethod: NewOrder["paymentMethod"];
+  design: StickerDesignId;
 }
 
 /** Name and unit price of what is being bought, for the summary only; the backend sets the real amount. */
@@ -61,7 +64,7 @@ function CheckoutPageContent() {
   const [payment, setPayment] = useState<{ orderId: string; clientSecret: string } | null>(null);
 
   const placeOrder = useMutation({
-    mutationFn: (values: DetailsFormValues) => createOrder({ plan, quantity, deliveryAddress: values.deliveryAddress.trim(), paymentMethod: values.paymentMethod }),
+    mutationFn: (values: DetailsFormValues) => createOrder({ plan, quantity, deliveryAddress: values.deliveryAddress.trim(), paymentMethod: values.paymentMethod, design: values.design }),
     onSuccess: ({ orderId, clientSecret }, values) => {
       if (values.paymentMethod === "STRIPE" && clientSecret) {
         setPayment({ orderId, clientSecret });
@@ -111,7 +114,7 @@ function CheckoutPageContent() {
           <Result
             status="success"
             title={<h2>Order Placed Successfully!</h2>}
-            subTitle="Your cash on delivery order is recorded. We'll dispatch your stickers to the address you gave; please pay the rider on delivery."
+            subTitle="Your cash on delivery order is recorded. We'll print your stickers, dispatch them to the address you gave and share the tracking details here; please pay the rider on delivery."
             extra={<LinkButton href="/dashboard/orders" type="primary">View my orders</LinkButton>}
           />
         </Card>
@@ -120,7 +123,10 @@ function CheckoutPageContent() {
           <Col xs={24} lg={15}>
             {step === 0 && (
               <Card title={<span className="flex items-center gap-2"><EnvironmentOutlined className="text-primary-text" /> Delivery details</span>}>
-                <Form<DetailsFormValues> name="checkout" layout="vertical" size="large" initialValues={{ paymentMethod: "STRIPE" }} onFinish={submitDetails}>
+                <Form<DetailsFormValues> name="checkout" layout="vertical" size="large" initialValues={{ paymentMethod: "STRIPE", design: DEFAULT_STICKER_DESIGN }} onFinish={submitDetails}>
+                  <Form.Item name="design" label="Sticker design" extra="We print your stickers in this design before sending them.">
+                    <StickerDesignPicker />
+                  </Form.Item>
                   <Form.Item
                     name="deliveryAddress"
                     label="Full shipping address"

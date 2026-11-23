@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
 import { generateStickerCode } from "../stickers/sticker.code.js";
-import type { StickerPlan, OrderStatus, PaymentMethod } from "../../generated/prisma/client.js";
+import type { Prisma, StickerPlan, StickerDesign, OrderStatus, PaymentMethod } from "../../generated/prisma/client.js";
 
 interface CreateOrderInput {
     userId: string;
@@ -9,19 +9,41 @@ interface CreateOrderInput {
     totalAmount: number;
     deliveryAddress: string;
     paymentMethod: PaymentMethod;
+    design: StickerDesign;
 }
 
+/** One sticker row per unit, so the admin can print the batch. Customers cannot see them until the order is paid. */
+const issueStickers = (tx: Prisma.TransactionClient, order: { id: string; userId: string; plan: StickerPlan; quantity: number }) =>
+    tx.sticker.createMany({
+        data: Array.from({ length: order.quantity }, () => ({
+            userId: order.userId,
+            orderId: order.id,
+            plan: order.plan,
+            status: "AVAILABLE" as const,
+            code: generateStickerCode(),
+        })),
+    });
+
+/**
+ * Cash-on-delivery stickers are issued with the order: the admin must print and dispatch them before any
+ * cash can be collected. Card orders get theirs when the payment is confirmed (see markPaidAndProvisionStickers).
+ */
 const createOrder = async (input: CreateOrderInput) => {
-    return prisma.order.create({
-        data: {
-            userId: input.userId,
-            plan: input.plan,
-            quantity: input.quantity,
-            totalAmount: input.totalAmount,
-            deliveryAddress: input.deliveryAddress,
-            paymentMethod: input.paymentMethod,
-            status: "PENDING" as OrderStatus,
-        },
+    return prisma.$transaction(async (tx) => {
+        const order = await tx.order.create({
+            data: {
+                userId: input.userId,
+                plan: input.plan,
+                quantity: input.quantity,
+                totalAmount: input.totalAmount,
+                deliveryAddress: input.deliveryAddress,
+                paymentMethod: input.paymentMethod,
+                design: input.design,
+                status: "PENDING" as OrderStatus,
+            },
+        });
+        if (input.paymentMethod === "COD") await issueStickers(tx, order);
+        return order;
     });
 };
 
@@ -54,14 +76,10 @@ const markPaidAndProvisionStickers = async (id: string) => {
             return { order, provisioned: false };
         }
 
-        await tx.sticker.createMany({
-            data: Array.from({ length: order.quantity }, () => ({
-                userId: order.userId,
-                plan: order.plan,
-                status: "AVAILABLE" as const,
-                code: generateStickerCode(),
-            })),
-        });
+        // Cash orders already have their stickers (issued with the order); older ones may not.
+        if ((await tx.sticker.count({ where: { orderId: order.id } })) === 0) {
+            await issueStickers(tx, order);
+        }
         return { order, provisioned: true };
     });
 };

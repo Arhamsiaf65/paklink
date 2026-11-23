@@ -3,7 +3,8 @@ import type { StickerStatus } from "../../generated/prisma/client.js";
 
 const getStickersByUserId = async (userId: string) => {
     return prisma.sticker.findMany({
-        where: { userId },
+        // Stickers of an unpaid order (cash on delivery, not yet collected) belong to the admin's print queue, not the customer.
+        where: { userId, OR: [{ orderId: null }, { order: { status: { not: 'PENDING' } } }] },
         include: { asset: true },
         orderBy: { purchasedAt: 'desc' },
     });
@@ -12,7 +13,7 @@ const getStickersByUserId = async (userId: string) => {
 const findById = async (id: string) => {
     return prisma.sticker.findUnique({
         where: { id },
-        include: { asset: true },
+        include: { asset: true, order: { select: { status: true } } },
     });
 };
 

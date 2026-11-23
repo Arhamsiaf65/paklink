@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import orderRepository from "./order.repository.js";
 import { AppError } from "../../utils/AppError.js";
 import { stripe, isStripeConfigured } from "../../lib/stripe.js";
-import type { StickerPlan, PaymentMethod } from "../../generated/prisma/client.js";
+import type { StickerPlan, StickerDesign, PaymentMethod } from "../../generated/prisma/client.js";
 import { CURRENCY, STICKER_BUNDLES, STICKER_PRICES, toMinorUnits, type StickerBundle } from "../../config/pricing.js";
 
 /** What an order line actually buys: a single plan, or a bundle with its own fixed price. */
@@ -21,6 +21,7 @@ const createOrder = async (
     requestedQuantity: number,
     deliveryAddress: string,
     paymentMethod: PaymentMethod,
+    design: StickerDesign,
 ) => {
     if (requestedQuantity < 1) {
         throw new AppError("Invalid plan or quantity", 400);
@@ -38,10 +39,11 @@ const createOrder = async (
         totalAmount,
         deliveryAddress,
         paymentMethod,
+        design,
     });
 
     if (paymentMethod !== "STRIPE") {
-        // Cash on delivery: no client secret; stickers are issued once the order is paid on delivery.
+        // Cash on delivery: no client secret. Its stickers already exist for the admin to print; the customer sees them once the cash is collected.
         return { order, clientSecret: "" };
     }
 

@@ -11,6 +11,7 @@ const createOrderSchema = z.object({
     quantity: z.number().int().positive().max(MAX_STICKERS_PER_ORDER),
     deliveryAddress: z.string().min(1, "Delivery address is required"),
     paymentMethod: z.enum(["STRIPE", "COD"]),
+    design: z.enum(["CLASSIC", "TEAL", "MIDNIGHT"]).default("CLASSIC"),
 });
 
 const createOrder = async (req: Request, res: Response) => {
@@ -21,10 +22,10 @@ const createOrder = async (req: Request, res: Response) => {
     if (!parsed.success) {
         throw new AppError("Invalid input", 400);
     }
-    const { plan, quantity, deliveryAddress, paymentMethod } = parsed.data;
+    const { plan, quantity, deliveryAddress, paymentMethod, design } = parsed.data;
     
     try {
-        const result = await orderService.createOrder(userId, plan, quantity, deliveryAddress, paymentMethod);
+        const result = await orderService.createOrder(userId, plan, quantity, deliveryAddress, paymentMethod, design);
         res.status(201).json(result);
     } catch (error: any) {
         if (error instanceof AppError) throw error;

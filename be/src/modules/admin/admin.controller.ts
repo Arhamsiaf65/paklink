@@ -1,6 +1,9 @@
 import type { Request, Response } from "express";
 import adminService from "./admin.service.js";
 import orderService from "../orders/order.service.js";
+import fulfilmentService from "../orders/order.fulfilment.service.js";
+import { z } from "zod";
+import { AppError } from "../../utils/AppError.js";
 
 const getStats = async (req: Request, res: Response) => {
     try {
@@ -33,6 +36,10 @@ const getOrders = async (req: Request, res: Response) => {
     }
 };
 
+const getOrderStickers = async (req: Request, res: Response) => {
+    res.json(await adminService.getOrderStickers(req.params.id as string));
+};
+
 const getQueries = async (req: Request, res: Response) => {
     try {
         const queries = await adminService.getQueries();
@@ -57,11 +64,34 @@ const confirmCashOrder = async (req: Request, res: Response) => {
     res.json({ message: "Cash payment confirmed, stickers generated.", order });
 };
 
+const dispatchSchema = z.object({
+    courier: z.string().trim().min(1, "Courier is required").max(60),
+    trackingNumber: z.string().trim().min(1, "Tracking number is required").max(60),
+});
+
+const markOrderPrinted = async (req: Request, res: Response) => {
+    res.json(await fulfilmentService.markPrinted(req.params.id as string));
+};
+
+const dispatchOrder = async (req: Request, res: Response) => {
+    const parsed = dispatchSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(parsed.error.issues[0]?.message ?? "Invalid input", 400);
+    res.json(await fulfilmentService.dispatch(req.params.id as string, parsed.data));
+};
+
+const markOrderDelivered = async (req: Request, res: Response) => {
+    res.json(await fulfilmentService.markDelivered(req.params.id as string));
+};
+
 export default {
+    markOrderPrinted,
+    dispatchOrder,
+    markOrderDelivered,
     getStats,
     getOverview,
     getUsers,
     getOrders,
+    getOrderStickers,
     confirmCashOrder,
     getQueries,
     resolveQuery

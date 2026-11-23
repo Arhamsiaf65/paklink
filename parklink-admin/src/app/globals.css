@@ -225,3 +225,128 @@ input:-webkit-autofill:focus {
 .ant-table-wrapper .ant-table-pagination.ant-pagination {
     padding-inline: 20px;
 }
+
+/* ============================================================
+   PRINTABLE STICKER SHEET (Orders -> Print stickers)
+   Goes onto paper, so it is always black on white whatever the app theme is.
+   Sizes are in millimetres: 3 stickers of 58 mm fit an A4 page with 10 mm margins.
+   ============================================================ */
+.sticker-sheet {
+    background: #fff;
+    color: #000;
+    padding: 8mm;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+}
+.sticker-slip {
+    max-width: 186mm;
+    margin: 0 auto 8mm;
+    padding: 5mm 6mm;
+    border: 0.4mm solid #000;
+    border-radius: 3mm;
+    break-inside: avoid;
+}
+.sticker-slip h2 {
+    margin: 0 0 3mm;
+    font-size: 5.2mm;
+    font-weight: 700;
+    color: #000;
+}
+.sticker-slip dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2mm 8mm;
+    margin: 0;
+}
+.sticker-slip dt {
+    font-size: 3mm;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #444;
+}
+.sticker-slip dd {
+    margin: 0;
+    font-size: 4mm;
+    color: #000;
+}
+.sticker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 58mm);
+    gap: 6mm;
+    justify-content: center;
+}
+.sticker-tile {
+    width: 58mm;
+    height: 58mm;
+    margin: 0;
+    padding: 3mm;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.6mm;
+    border: 0.6mm solid var(--sticker-border, #000);
+    outline: 0.25mm dashed #000; /* cut line, just outside the sticker */
+    outline-offset: 1.2mm;
+    border-radius: 4mm;
+    background: var(--sticker-face, #fff);
+    color: var(--sticker-text, #000);
+    break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+/* The QR always sits on a white panel so it scans in every design. */
+.sticker-qr-panel {
+    display: block;
+    padding: 1.5mm;
+    border-radius: 1.5mm;
+    background: #fff;
+    line-height: 0;
+}
+.sticker-brand {
+    font-size: 4.2mm;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+.sticker-qr {
+    width: 33mm;
+    height: 33mm;
+}
+.sticker-hint {
+    margin: 0;
+    font-size: 2.8mm;
+}
+.sticker-code {
+    margin: 0;
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    font-size: 3.6mm;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+
+@page {
+    size: A4;
+    margin: 10mm;
+}
+@media print {
+    /* Only the sheet is printed: no navigation, header or page title. */
+    .ant-layout-sider,
+    .ant-layout-header,
+    .print-hidden {
+        display: none !important;
+    }
+    html,
+    body,
+    .ant-layout,
+    .ant-layout-content {
+        background: #fff !important;
+    }
+    .ant-layout-content {
+        padding: 0 !important;
+    }
+    .sticker-sheet {
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+    }
+}

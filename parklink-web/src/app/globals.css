@@ -2661,3 +2661,15 @@ input:-webkit-autofill:focus {
         justify-content: center;
     }
 }
+
+/* Order tracking inside a stacked-card table row (phones): left-aligned, full width. */
+@media (max-width: 767px) {
+    .app-table .ant-table-expanded-row > td.ant-table-cell {
+        display: block;
+        text-align: left !important;
+        padding: 12px 16px !important;
+    }
+    .app-table td.ant-table-row-expand-icon-cell {
+        justify-content: flex-start;
+    }
+}

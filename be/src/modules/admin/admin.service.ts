@@ -1,4 +1,6 @@
 import { prisma } from "../../lib/prisma.js";
+import { webAppLink } from "../../config/urls.js";
+import { AppError } from "../../utils/AppError.js";
 import { addDays, startOfPakistanDay } from "../../config/locale.js";
 import { countOpenIncidents, getActivityFeed, getDailyActivity, getLiveEventCounts, getPlatformSnapshot } from "./admin.activity.js";
 
@@ -127,6 +129,29 @@ const getOrders = async () => {
     });
 };
 
+/**
+ * The stickers an order issued, with the link each QR code must carry, for printing and posting.
+ * The link is built from WEB_APP_URL (never from the admin's own origin) so a printed code
+ * always opens the public site.
+ */
+const getOrderStickers = async (orderId: string) => {
+    const order = await prisma.order.findUnique({
+        where: { id: orderId },
+        include: {
+            user: { select: { displayName: true, phoneNumber: true } },
+            stickers: { select: { id: true, code: true, plan: true }, orderBy: { code: "asc" } },
+        },
+    });
+    if (!order) {
+        throw new AppError("Order not found", 404);
+    }
+    const { stickers, ...summary } = order;
+    return {
+        order: summary,
+        stickers: stickers.map((sticker) => ({ ...sticker, scanUrl: webAppLink(`/scan/${sticker.code}`) })),
+    };
+};
+
 const getQueries = async () => {
     return prisma.supportQuery.findMany({
         orderBy: { createdAt: 'desc' }
@@ -141,6 +166,7 @@ const resolveQuery = async (queryId: string) => {
 };
 
 export default {
+    getOrderStickers,
     getStats,
     getOverview,
     getUsers,

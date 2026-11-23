@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Card, Col, Row, Segmented, Skeleton, Tag } from "antd";
+import { Card, Col, Row, Segmented, Tag } from "antd";
 import {
   CarOutlined,
   ExclamationCircleOutlined,
@@ -191,7 +191,7 @@ function DashboardSkeleton() {
     <Row gutter={[20, 20]} aria-busy="true">
       {[0, 1, 2, 3].map((placeholder) => (
         <Col key={placeholder} xs={24} sm={12} xl={6}>
-          <Skeleton.Node active className="!h-28 !w-full" />
+          <div className="h-28 w-full animate-pulse rounded-lg bg-line" role="presentation" />
         </Col>
       ))}
     </Row>

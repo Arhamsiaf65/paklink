@@ -8,7 +8,9 @@ import { AppTable } from "@/components/ui/app-table";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { LinkButton } from "@/components/ui/link-button";
+import { OrderTracking } from "@/components/orders/order-tracking";
 import { StatusTag } from "@/components/ui/status-tag";
+import { deliveryStage, isAwaitingPayment } from "@/lib/order-tracking";
 import { formatRupees } from "@/lib/currency";
 import { formatDate } from "@/lib/dates";
 import { fetchOrderList, orderReference, type OrderStatus, type StickerOrder } from "@/services/order.service";
@@ -63,7 +65,21 @@ const COLUMNS: TableProps<StickerOrder>["columns"] = [
       </span>
     ),
   },
-  { title: "Status", dataIndex: "status", render: (status: OrderStatus) => <StatusTag status={status} /> },
+  { title: "Payment", key: "payment-status", render: (_, order) => <StatusTag status={order.status} /> },
+  {
+    title: "Delivery",
+    key: "delivery",
+    render: (_, order) => {
+      if (isAwaitingPayment(order)) return <span className="text-text-faint">—</span>;
+      const { label, fulfilment } = deliveryStage(order);
+      return (
+        <>
+          <StatusTag status={fulfilment === "DELIVERED" ? "COMPLETED" : fulfilment === "DISPATCHED" ? "PROCESSING" : "PENDING"} label={label} />
+          {order.trackingNumber && <span className="mt-1 block text-sm text-text-dim">{order.courier} · {order.trackingNumber}</span>}
+        </>
+      );
+    },
+  },
   {
     title: "Total",
     dataIndex: "totalAmount",
@@ -110,6 +126,10 @@ export default function OrdersPage() {
           loading={isLoading}
           pagination={tablePagination("orders")}
           scroll={{ x: 900 }}
+          expandable={{
+            expandedRowRender: (order) => <OrderTracking order={order} />,
+            rowExpandable: () => true,
+          }}
           locale={{ emptyText: isError ? <LoadFailed onRetry={() => refetch()} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No orders yet" /> }}
         />
       </Card>

@@ -30,9 +30,25 @@ Card payments are confirmed two ways, and both verify the payment with Stripe be
 1. When the payer returns from Stripe, the web app asks the backend to confirm (works locally with no extra setup).
 2. Stripe calls `POST /api/webhooks/stripe`, which also covers payers who close the tab after paying. To use it locally, install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe listen --forward-to localhost:3000/api/webhooks/stripe`, then put the `whsec_...` it prints into `STRIPE_WEBHOOK_SECRET` in `be/.env`. In production, add the endpoint in the Stripe dashboard for `checkout.session.completed`, `checkout.session.async_payment_succeeded` and `payment_intent.succeeded`.
 
-Cash-on-delivery sticker orders are confirmed by platform staff in the admin panel (Sticker Orders → Confirm cash) once the cash is collected; that is what issues the stickers. Stickers are never created any other way.
+Cash-on-delivery sticker orders have their stickers issued with the order, so every order (card or cash) can be printed and dispatched; the customer cannot see or use the stickers until the order is paid. Platform staff confirm the cash in the admin panel (Sticker Orders → Confirm cash) once it is collected, normally at the door.
 
 Events go live automatically: a paid or approved event becomes `ACTIVE` at its start time and `ENDED` at its end time.
+
+## Stickers: design, printing and tracking
+
+1. At checkout the customer picks a sticker design (Classic, PakLink Teal, Midnight). Customers never print stickers themselves.
+2. Admin panel → Sticker Orders lists every order that can be printed (tabs: To print, To dispatch, On the way, Cash to collect, Delivered). The printer icon opens a print sheet: a packing slip (customer, phone, delivery address, items, payment) followed by the cut-out stickers in the chosen design, three per row on A4. Each QR carries `WEB_APP_URL` + `/scan/<code>`, so **`WEB_APP_URL` must be the public address of the web app in production**; a code printed with a localhost address cannot be used by anyone else.
+3. On the print page: **Mark as printed**, then **Dispatch** (courier and tracking number; the customer is texted them) and **Mark delivered**. The customer follows the steps on My orders.
+
+Existing databases need `npx prisma db push` once (new nullable order columns, `Sticker.orderId` and the session grace columns); stickers issued before this change are not linked to an order and cannot be printed from it.
+
+## Scanning on a phone
+
+The live camera needs a secure connection (https, or `localhost`); opening the site over `http://192.168.x.x` on a phone blocks it. The scan screen then offers "Take a photo of the QR instead", which uses the phone's own camera and works everywhere. To test the live camera on a phone before deploying, use an https tunnel (for example Cloudflare Tunnel or ngrok).
+
+## Sessions and incoming calls
+
+A signed-in device stays signed in for 30 days of use: the access token (15 minutes) is renewed from the refresh cookie when the app returns to the foreground, a replaced refresh token still works for two minutes so tabs and retries cannot sign each other out, and only a refusal from the server (not a dropped connection) ends a session. Up to five devices can be signed in at once. An incoming call is sent as a high-urgency web push with a 60-second lifetime and shows as a persistent "Answer" notification; the owner must have turned on push notifications on that device, and `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` must be set on the backend.
 
 ## Run everything
 

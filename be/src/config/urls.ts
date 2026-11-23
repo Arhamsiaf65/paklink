@@ -25,5 +25,11 @@ export const allowedOrigins: readonly string[] = parseOrigins(process.env.FRONT_
 
 export const webAppUrl: string = resolveWebAppUrl();
 
+// Printed sticker QR codes carry this address for the life of the sticker; a localhost one would be useless on a real phone.
+const isLocalAddress = ["localhost", "127.0.0.1", "0.0.0.0"].includes(new URL(webAppUrl).hostname);
+if (process.env.NODE_ENV === "production" && isLocalAddress) {
+    console.warn(`[config] WEB_APP_URL is ${webAppUrl} in production: SMS links and printed QR codes will not open on other devices.`);
+}
+
 /** Absolute link into the web app, e.g. webAppLink("/contact/o/abc"). */
 export const webAppLink = (path: string): string => new URL(path, webAppUrl).toString();

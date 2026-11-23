@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { Button } from "antd";
-import { CameraOutlined, CloseOutlined, ScanOutlined } from "@ant-design/icons";
+import { CameraOutlined, CloseOutlined, PictureOutlined, ScanOutlined } from "@ant-design/icons";
 import { useQrScanner, type ScannerState } from "@/hooks/use-qr-scanner";
 import { resolveScanTarget } from "@/lib/scan-target";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,8 @@ function ViewfinderCorners() {
 /** Camera viewfinder that reads a PakLink QR sticker and hands back where it points. */
 export function QrScannerPanel({ onTarget, className }: QrScannerPanelProps) {
   const [notPakLink, setNotPakLink] = useState(false);
+  const [photoUnreadable, setPhotoUnreadable] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   // The camera keeps reading several frames a second; only the first PakLink code counts.
   const handledRef = useRef(false);
 
@@ -53,21 +55,31 @@ export function QrScannerPanel({ onTarget, className }: QrScannerPanelProps) {
     [onTarget],
   );
 
-  const { videoRef, state, start, stop } = useQrScanner(handleDecode);
+  const { videoRef, state, start, stop, scanPhoto } = useQrScanner(handleDecode);
   const isLive = state === "scanning";
   const problem = PROBLEM_TEXT[state];
 
   const open = () => {
     handledRef.current = false;
     setNotPakLink(false);
+    setPhotoUnreadable(false);
     void start();
+  };
+
+  const handlePhoto = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    handledRef.current = false;
+    setNotPakLink(false);
+    setPhotoUnreadable(!(await scanPhoto(file)));
   };
 
   return (
     <div className={className}>
       <div className="relative mx-auto aspect-square w-full max-w-[340px] overflow-hidden rounded-[28px] bg-ink">
         {/* Muted and inline so mobile browsers play the camera feed in place. */}
-        <video ref={videoRef} className={cn("h-full w-full object-cover", !isLive && "invisible")} muted playsInline />
+        <video ref={videoRef} className={cn("h-full w-full object-cover", state !== "starting" && !isLive && "opacity-0")} autoPlay muted playsInline />
 
         {isLive ? (
           <>
@@ -80,13 +92,20 @@ export function QrScannerPanel({ onTarget, className }: QrScannerPanelProps) {
               className="!absolute right-3 top-3"
             />
           </>
+        ) : state === "starting" ? (
+          // The picture is already behind this; only a light veil and a spinner, never a solid cover.
+          <div className="absolute inset-0 flex items-center justify-center bg-ink/30" role="status">
+            <Button type="primary" shape="round" loading>
+              Starting camera…
+            </Button>
+          </div>
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
             <span className="flex h-16 w-16 items-center justify-center rounded-[20px] bg-brand-fill text-3xl text-brand-ink" aria-hidden="true">
               <ScanOutlined />
             </span>
             <p className="max-w-[240px] text-sm text-on-ink-dim">{problem ?? "Point your camera at the QR code on the car's sticker."}</p>
-            <Button type="primary" icon={<CameraOutlined />} loading={state === "starting"} onClick={open}>
+            <Button type="primary" icon={<CameraOutlined />} onClick={open}>
               {problem ? "Try again" : "Open camera"}
             </Button>
           </div>
@@ -94,8 +113,18 @@ export function QrScannerPanel({ onTarget, className }: QrScannerPanelProps) {
       </div>
 
       <p className="mt-3 min-h-5 text-center text-sm text-text-dim" aria-live="polite">
-        {isLive && (notPakLink ? "That QR code isn't a PakLink sticker. Try the one on the windscreen." : "Looking for a PakLink QR code…")}
+        {photoUnreadable && !isLive && "No QR code found in that photo. Move closer and try again."}
+        {notPakLink && "That QR code isn't a PakLink sticker. Try the one on the windscreen."}
+        {isLive && !notPakLink && "Looking for a PakLink QR code…"}
       </p>
+
+      {/* The phone's own camera app works even where live scanning cannot (no https, blocked permission). */}
+      <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhoto} aria-label="Take a photo of the QR code" />
+      {!isLive && (
+        <Button type="link" block icon={<PictureOutlined />} onClick={() => photoInputRef.current?.click()}>
+          Take a photo of the QR instead
+        </Button>
+      )}
     </div>
   );
 }

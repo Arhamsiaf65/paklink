@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { Button, Card, Empty, Input, Popconfirm, Table, Tabs, Tooltip, type TableProps } from "antd";
-import { CheckOutlined, CreditCardOutlined, DollarOutlined, SearchOutlined } from "@ant-design/icons";
+import { CheckOutlined, CreditCardOutlined, DollarOutlined, PrinterOutlined, SearchOutlined } from "@ant-design/icons";
 import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
+import { LinkButton } from "@/components/ui/link-button";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { StatusTag } from "@/components/ui/status-tag";
 import { useConfirmCashOrder, usePlatformOrders } from "@/hooks/use-admin-data";
@@ -13,24 +14,30 @@ import { formatDate } from "@/lib/dates";
 import type { PlatformOrder } from "@/services/admin.service";
 import { tablePagination } from "@/lib/pagination";
 
-type OrderFilter = "ALL" | "CASH_DUE" | PlatformOrder["status"];
+type OrderFilter = "ALL" | "TO_PRINT" | "TO_DISPATCH" | "ON_THE_WAY" | "CASH_DUE" | "DELIVERED";
 
 const isCashDue = (order: PlatformOrder) => order.paymentMethod === "COD" && order.status === "PENDING";
+/** Cash orders are printed and sent before the cash is collected; card orders only once paid. */
+const isPrintable = (order: PlatformOrder) => order.paymentMethod === "COD" || order.status !== "PENDING";
+const isDelivered = (order: PlatformOrder) => order.fulfilment === "DELIVERED" || order.status === "COMPLETED";
 
 const FILTERS: { key: OrderFilter; label: string; matches: (order: PlatformOrder) => boolean }[] = [
   { key: "ALL", label: "All", matches: () => true },
-  { key: "CASH_DUE", label: "Cash to confirm", matches: isCashDue },
-  { key: "PAID", label: "Paid", matches: (order) => order.status === "PAID" },
-  { key: "PROCESSING", label: "Processing", matches: (order) => order.status === "PROCESSING" },
-  { key: "COMPLETED", label: "Completed", matches: (order) => order.status === "COMPLETED" },
+  { key: "TO_PRINT", label: "To print", matches: (order) => isPrintable(order) && order.fulfilment === "NEW" && !isDelivered(order) },
+  { key: "TO_DISPATCH", label: "To dispatch", matches: (order) => order.fulfilment === "PRINTED" },
+  { key: "ON_THE_WAY", label: "On the way", matches: (order) => order.fulfilment === "DISPATCHED" },
+  { key: "CASH_DUE", label: "Cash to collect", matches: isCashDue },
+  { key: "DELIVERED", label: "Delivered", matches: isDelivered },
 ];
+
+const FULFILMENT_LABEL: Record<PlatformOrder["fulfilment"], string> = { NEW: "To print", PRINTED: "Printed", DISPATCHED: "On the way", DELIVERED: "Delivered" };
 
 function ConfirmCashButton({ order }: { order: PlatformOrder }) {
   const confirmCash = useConfirmCashOrder();
   return (
     <Popconfirm
       title="Confirm cash received?"
-      description={`${formatRupees(order.totalAmount)} from ${order.user?.displayName || "this customer"}. This issues their stickers.`}
+      description={`${formatRupees(order.totalAmount)} from ${order.user?.displayName || "this customer"}. Their stickers then become visible to them.`}
       okText="Confirm"
       onConfirm={() => confirmCash.mutateAsync(order.id)}
     >
@@ -70,14 +77,36 @@ const COLUMNS: TableProps<PlatformOrder>["columns"] = [
       </>
     ),
   },
-  { title: "Status", dataIndex: "status", render: (status: string) => <StatusTag status={status} /> },
+  { title: "Payment status", dataIndex: "status", render: (status: string) => <StatusTag status={status} /> },
+  {
+    title: "Delivery",
+    key: "delivery",
+    render: (_, order) =>
+      isPrintable(order) ? (
+        <>
+          <StatusTag status={isDelivered(order) ? "DELIVERED" : order.fulfilment === "NEW" ? "PENDING" : "PROCESSING"} label={isDelivered(order) ? "Delivered" : FULFILMENT_LABEL[order.fulfilment]} />
+          {order.trackingNumber && <span className="mt-1 block text-sm text-text-dim">{order.courier} · {order.trackingNumber}</span>}
+        </>
+      ) : (
+        <span className="text-text-faint">Awaiting payment</span>
+      ),
+  },
   { title: "Amount", dataIndex: "totalAmount", align: "right", render: (amount: number) => <span className="font-semibold text-text">{formatRupees(amount)}</span> },
   { title: "Date", dataIndex: "createdAt", render: (createdAt: string) => formatDate(createdAt) },
   {
     title: "Actions",
     key: "actions",
     align: "right",
-    render: (_, order) => (isCashDue(order) ? <ConfirmCashButton order={order} /> : <span className="text-text-faint">—</span>),
+    render: (_, order) => (
+      <span className="inline-flex items-center justify-end gap-2">
+        {isPrintable(order) && (
+          <Tooltip title="Print stickers and manage dispatch">
+            <LinkButton href={`/orders/${order.id}/print`} shape="circle" icon={<PrinterOutlined />} aria-label={`Print stickers for order ${order.id.slice(0, 8).toUpperCase()}`} />
+          </Tooltip>
+        )}
+        {isCashDue(order) && <ConfirmCashButton order={order} />}
+      </span>
+    ),
   },
 ];
 
@@ -101,7 +130,7 @@ export default function OrdersPage() {
         homeHref="/"
         breadcrumb={[{ title: "Management" }, { title: "Orders" }]}
         title="Sticker Orders"
-        subtitle="Track sticker purchases and confirm cash-on-delivery payments."
+        subtitle="Print each order's stickers, dispatch them and confirm cash on delivery."
         actions={
           <Input
             allowClear

@@ -114,7 +114,9 @@ async function seedOrders(drivers: Awaited<ReturnType<typeof seedDrivers>>) {
         const plan = pick(PLANS);
         const quantity = random() < 0.75 ? 1 : 2;
         const createdAt = atPakistanTime(slot.daysAgo);
-        await prisma.order.create({
+        // Newest orders are still in the admin's print queue; older ones are on their way or delivered.
+        const fulfilment = index < 2 ? 'NEW' : index < 3 ? 'PRINTED' : index < 5 ? 'DISPATCHED' : 'DELIVERED';
+        const order = await prisma.order.create({
             data: {
                 userId: driver.user.id,
                 plan,
@@ -123,21 +125,33 @@ async function seedOrders(drivers: Awaited<ReturnType<typeof seedDrivers>>) {
                 status: slot.status,
                 paymentMethod: slot.method,
                 deliveryAddress: pick(ADDRESSES[driver.city]!),
+                design: pick(['CLASSIC', 'TEAL', 'MIDNIGHT'] as const),
+                fulfilment,
+                ...(fulfilment !== 'NEW' ? { printedAt: new Date(createdAt.getTime() + 2 * HOUR_MS) } : {}),
+                ...(fulfilment === 'DISPATCHED' || fulfilment === 'DELIVERED'
+                    ? { dispatchedAt: new Date(createdAt.getTime() + 20 * HOUR_MS), courier: pick(['TCS', 'Leopards Courier', 'M&P']), trackingNumber: `${100000000 + Math.floor(random() * 899999999)}` }
+                    : {}),
+                ...(fulfilment === 'DELIVERED' ? { deliveredAt: new Date(createdAt.getTime() + 3 * 24 * HOUR_MS) } : {}),
                 createdAt,
             },
         });
 
-        if (slot.status !== 'PENDING' && index >= 5) {
-            // Older paid orders have arrived and are protecting the driver's car.
+        // Card orders get stickers once paid; cash orders have theirs from the start (the admin prints before dispatch).
+        if (slot.status === 'PENDING' && slot.method !== 'COD') continue;
+        // Every issued sticker is linked to its order, as in production, so the admin can print the batch.
+        // Older orders have arrived: the first sticker protects the driver's car, the rest are spare.
+        for (let unit = 0; unit < quantity; unit++) {
+            const arrivedAndInUse = index >= 5 && unit === 0 && slot.status !== 'PENDING';
             await prisma.sticker.create({
                 data: {
                     code: generateStickerCode(),
                     userId: driver.user.id,
-                    assetId: driver.asset.id,
+                    orderId: order.id,
                     plan,
-                    status: 'ACTIVE',
                     purchasedAt: createdAt,
-                    activatedAt: new Date(createdAt.getTime() + 2 * 24 * HOUR_MS),
+                    ...(arrivedAndInUse
+                        ? { assetId: driver.asset.id, status: 'ACTIVE' as const, activatedAt: new Date(createdAt.getTime() + 2 * 24 * HOUR_MS) }
+                        : { status: 'AVAILABLE' as const }),
                 },
             });
         }

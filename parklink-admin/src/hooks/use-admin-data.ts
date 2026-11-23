@@ -6,8 +6,12 @@ import { notify } from "@/lib/notify";
 import {
   approveEvent,
   confirmCashOrder,
+  dispatchOrder,
+  markOrderDelivered,
+  markOrderPrinted,
   fetchEvents,
   fetchOrders,
+  fetchOrderStickers,
   fetchQueries,
   fetchUsers,
   resolveQuery,
@@ -23,6 +27,9 @@ const KEYS = {
 
 export const usePlatformUsers = () => useQuery({ queryKey: KEYS.users, queryFn: fetchUsers });
 export const usePlatformOrders = () => useQuery({ queryKey: KEYS.orders, queryFn: fetchOrders });
+/** The printable stickers of one order. */
+export const useOrderStickers = (orderId: string) =>
+  useQuery({ queryKey: [...KEYS.orders, orderId, "stickers"], queryFn: () => fetchOrderStickers(orderId) });
 export const useSupportQueries = () => useQuery({ queryKey: KEYS.queries, queryFn: fetchQueries });
 export const usePlatformEvents = () => useQuery({ queryKey: KEYS.events, queryFn: fetchEvents });
 
@@ -43,6 +50,20 @@ function useReviewAction(action: (id: string) => Promise<void>, listKey: QueryKe
 }
 
 export const useConfirmCashOrder = () =>
-  useReviewAction(confirmCashOrder, KEYS.orders, "Cash payment confirmed. Stickers issued.", "Failed to confirm cash payment.");
+  useReviewAction(confirmCashOrder, KEYS.orders, "Cash payment confirmed.", "Failed to confirm cash payment.");
+export const useMarkOrderPrinted = () => useReviewAction(markOrderPrinted, KEYS.orders, "Marked as printed.", "Failed to update the order.");
+export const useMarkOrderDelivered = () => useReviewAction(markOrderDelivered, KEYS.orders, "Marked as delivered.", "Failed to update the order.");
+/** Dispatching also texts the customer their tracking number. */
+export function useDispatchOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: dispatchOrder,
+    onSuccess: () => {
+      notify.success("Dispatched. The customer has been sent the tracking number.");
+      return queryClient.invalidateQueries({ queryKey: KEYS.orders });
+    },
+    onError: (error) => notify.error(getApiErrorMessage(error, "Failed to dispatch the order.")),
+  });
+}
 export const useResolveQuery = () => useReviewAction(resolveQuery, KEYS.queries, "Query marked as resolved.", "Failed to resolve the query.");
 export const useApproveEvent = () => useReviewAction(approveEvent, KEYS.events, "Event approved.", "Failed to approve the event.");
