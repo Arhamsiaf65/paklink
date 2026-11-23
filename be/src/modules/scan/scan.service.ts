@@ -1,6 +1,7 @@
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../utils/AppError.js";
 import { smsWorker } from "../sms/sms.service.js";
+import { mapsLink, type Coordinates } from "../../lib/coordinates.js";
 
 const reverseRelation = (relation: string): string => {
     if (!relation) return "contact";
@@ -90,7 +91,7 @@ const getAssetPublicDetails = async (identifier: string) => {
     };
 };
 
-const triggerAlert = async (identifier: string, alertType: string, method: string) => {
+const triggerAlert = async (identifier: string, alertType: string, method: string, location?: Coordinates) => {
     // 1. Fetch asset to get the owner and permissions
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
 
@@ -122,34 +123,24 @@ const triggerAlert = async (identifier: string, alertType: string, method: strin
 
     if (!asset) throw new AppError("Asset not found", 404);
 
-    if (method === "whatsapp" || method === "phone") {
-        if (!asset.allowMessages && method === "whatsapp") {
+    if (method === "whatsapp") {
+        if (!asset.allowMessages) {
             throw new AppError("Owner has disabled anonymous messages", 403);
         }
-        if (!asset.allowCalls && method === "phone") {
-            throw new AppError("Owner has disabled anonymous calls", 403);
+        const ownerPhone = asset.user.phoneNumber;
+        if (!ownerPhone) {
+            throw new AppError("Owner does not have a registered phone number", 400);
         }
 
-        // For now, if it's "whatsapp" (which we use for SMS in our background worker), we send an SMS to the owner
-        if (method === "whatsapp") {
-            const ownerPhone = asset.user.phoneNumber;
-            if (!ownerPhone) {
-                throw new AppError("Owner does not have a registered phone number", 400);
-            }
+        const plateOrId = asset.vehicle?.registrationNumber ? `(Plate: ${asset.vehicle.registrationNumber})` : `("${asset.name || asset.type.toLowerCase()}")`;
+        const message = `PakLink Alert: Someone has reported an issue regarding your asset ${plateOrId}. Issue: ${alertType}.`;
 
-            const plateOrId = asset.vehicle?.registrationNumber ? `(Plate: ${asset.vehicle.registrationNumber})` : `("${asset.name || asset.type.toLowerCase()}")`;
-            const message = `PakLink Alert: Someone has reported an issue regarding your asset ${plateOrId}. Issue: ${alertType}.`;
+        smsWorker.enqueue({
+            phoneNumber: ownerPhone,
+            message,
+        });
 
-            smsWorker.enqueue({
-                phoneNumber: ownerPhone,
-                message,
-            });
-
-            return { success: true, message: "Alert queued to owner" };
-        } else {
-            // For phone calls, we'll just return a success for now since we're keeping the button but implementing it later
-            return { success: true, message: "Call initiated (Placeholder)" };
-        }
+        return { success: true, message: "Alert queued to owner" };
     } else if (method === "emergency") {
         // Find owner's emergency contacts
         const contacts = await prisma.contact.findMany({
@@ -164,10 +155,14 @@ const triggerAlert = async (identifier: string, alertType: string, method: strin
         const assetName = asset.name || asset.type.toLowerCase();
         const ownerName = asset.user.displayName || "a PakLink user";
 
+        // Where the scanner is standing, when they allowed it: the contacts can send help to that spot.
+        const locationLine = location ? `
+📍 Location: ${mapsLink(location)}` : "";
+
         const jobs = contacts.map(c => {
             const reversedRelation = reverseRelation(c.relationship || "");
             const relationText = reversedRelation ? `your ${reversedRelation}, ` : "";
-            const message = `🚨 PakLink EMERGENCY 🚨\nHi ${c.name}, someone reported a ${alertType} issue for an asset "${assetName}"${plateOrId} belonging to ${relationText}${ownerName}. Please try to reach them immediately!`;
+            const message = `🚨 PakLink EMERGENCY 🚨\nHi ${c.name}, someone reported a ${alertType} issue for an asset "${assetName}"${plateOrId} belonging to ${relationText}${ownerName}. Please try to reach them immediately!${locationLine}`;
             return {
                 phoneNumber: c.phoneNumber,
                 message,

@@ -8,7 +8,7 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 // The narrated walkthrough (npm run demo:video) is a recording, not a test, so the project
 // only exists when that script asks for it; it records its own videos.
 const demoProjects = process.env.E2E_DEMO_DIR
-  ? [{ name: "demo", testDir: "./demo", testMatch: /\.demo\.ts$/, use: { video: "off" as const } }]
+  ? [{ name: "demo", testDir: "./demo", testMatch: /\.demo\.ts$/, use: { video: "off" as const, actionTimeout: 30_000 } }]
   : [];
 
 /**
@@ -53,8 +53,11 @@ export default defineConfig({
         WEB_APP_URL: E2E_URLS.web,
         STRIPE_WEBHOOK_SECRET: requireE2eEnv("E2E_STRIPE_WEBHOOK_SECRET"),
         SMS_DRIVER: "console",
+        // No pacing between texts in tests: the console driver has no phone to protect, and a backlog would delay later SMS waits.
+        SMS_SEND_DELAY_MS: "0",
         // Deterministic answers: the Copilot runs its offline logic, never a hosted model, even if be/.env has a key.
-        AI_FEATURES_ENABLED: "false",
+        // (A demo recording shows the real model unless it is asked not to: E2E_DEMO_AI=off.)
+        AI_FEATURES_ENABLED: process.env.E2E_DEMO_DIR && process.env.E2E_DEMO_AI !== "off" ? "true" : "false",
         // Every test request comes from localhost; the production limit of 3 scans a minute would fail the suite.
         SCAN_RATE_LIMIT_PER_MINUTE: "1000",
         EVENT_REGISTRATION_RATE_LIMIT_PER_MINUTE: "1000",

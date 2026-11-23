@@ -40,7 +40,8 @@ const REDIS_SMS_QUEUE = "sms_queue";
 
 class SmsWorker {
     private isProcessing = false;
-    private delayMs = 5000;
+    /** Gap between texts so the phone acting as the SMS gateway is not flooded; tests set it to 0. */
+    private delayMs = Number.isFinite(Number(process.env.SMS_SEND_DELAY_MS)) && process.env.SMS_SEND_DELAY_MS ? Number(process.env.SMS_SEND_DELAY_MS) : 5000;
 
     constructor() {
         // Start processing the queue in the background

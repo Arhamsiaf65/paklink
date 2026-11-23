@@ -1,11 +1,23 @@
 import type { Request, Response, NextFunction } from "express";
 import contactService from "./contact.service.js";
 import { verifyAccessToken } from "../../utils/jwt.util.js";
+import { z } from "zod";
+import { AppError } from "../../utils/AppError.js";
+import { coordinatesSchema } from "../../lib/coordinates.js";
+
+const initiateSchema = z.object({
+    identifier: z.string().min(1),
+    customMessage: z.string().max(500).optional(),
+    /** The scanner's position, if they allowed it: shown to the owner as the first message. */
+    location: coordinatesSchema.optional(),
+});
 
 const initiateContact = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { identifier, customMessage } = req.body;
-        const result = await contactService.initiateContact(identifier, customMessage);
+        const parsed = initiateSchema.safeParse(req.body);
+        if (!parsed.success) throw new AppError("Invalid input", 400);
+        const { identifier, customMessage, location } = parsed.data;
+        const result = await contactService.initiateContact(identifier, customMessage, location);
         res.status(200).json(result);
     } catch (error) {
         next(error);

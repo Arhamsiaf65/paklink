@@ -78,6 +78,8 @@ export default function ContactChat({ token, rolePath }: ChatProps) {
     const [isUploading, setIsUploading] = useState(false);
     const [showLocationConfirm, setShowLocationConfirm] = useState(false);
     const [showBlockConfirm, setShowBlockConfirm] = useState(false);
+    // Arriving from "Anonymous Call" on the scan page (?call=1): offer a one-tap "Start call" (a tap also unlocks audio playback).
+    const [callRequested, setCallRequested] = useState(false);
     const [isBlocking, setIsBlocking] = useState(false);
     // Owner only: quick replies and translation, asked for on demand.
     const assist = useReplyAssist(token);
@@ -93,6 +95,10 @@ export default function ContactChat({ token, rolePath }: ChatProps) {
     const router = useRouter();
 
     const call = useAudioCall(socket);
+
+    useEffect(() => {
+        setCallRequested(new URLSearchParams(window.location.search).get("call") === "1");
+    }, []);
 
     useEffect(() => {
         const fetchSession = async () => {
@@ -163,7 +169,7 @@ export default function ContactChat({ token, rolePath }: ChatProps) {
     }, [socket, sessionData]);
 
     const initSocket = (myRole: string) => {
-        const socketUrl = process.env.NEXT_PUBLIC_API_URL?.replace("/api", "") || "http://localhost:4000";
+        const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_API_URL?.replace("/api", "") || "http://localhost:4000";
         const newSocket = io(socketUrl, {
             auth: { token },
             withCredentials: true
@@ -442,8 +448,26 @@ export default function ContactChat({ token, rolePath }: ChatProps) {
             <div className="flex-1 overflow-y-auto">
                 <div className="mx-auto max-w-2xl space-y-3 p-4">
                     <p className="my-2 text-center text-xs text-text-faint">Messages are anonymous. Do not share personal information.</p>
-                    {!isOwner && (
+                    {!isOwner && !callRequested && (
                         <p className="text-center text-sm text-text-dim">Your message has been sent to the owner. They will see it and reply here.</p>
+                    )}
+                    {!isOwner && callRequested && sessionData?.callsAllowed && !chatClosed && (
+                        <div className="rounded-lg border border-line bg-card p-4 text-center" role="region" aria-label="Call the owner">
+                            <p className="font-semibold text-text">Ready to call the owner</p>
+                            <p className="mt-1 text-sm text-text-dim">The owner has been alerted and can see where you are. Your number stays private.</p>
+                            <Button
+                                type="primary"
+                                size="large"
+                                icon={<PhoneOutlined />}
+                                className="!mt-3"
+                                onClick={() => {
+                                    setCallRequested(false);
+                                    call.start();
+                                }}
+                            >
+                                Start call
+                            </Button>
+                        </div>
                     )}
 
                     {messages.map((msg, i) => {

@@ -1,3 +1,4 @@
+import type { Coordinates } from "@/lib/geolocation";
 import { api } from "@/lib/api";
 import type { FrameReading } from "@/lib/plate-consensus";
 
@@ -20,13 +21,13 @@ export async function readPlateFrame(frame: File): Promise<FrameReading> {
 }
 
 export type AlertType = "blocking" | "collision" | "headlights" | "security";
-export type AlertMethod = "phone" | "emergency";
+export type AlertMethod = "emergency";
 
 export const fetchScanTarget = async (identifier: string): Promise<ScanTarget> => (await api.get(`/scan/${identifier}`)).data;
 
 /** Opens an anonymous chat with the owner; returns the scanner's private chat token. */
-export async function startContactSession(identifier: string, customMessage: string): Promise<string> {
-  const response = await api.post("/contact-session/initiate", { identifier, customMessage });
+export async function startContactSession(identifier: string, customMessage: string, location?: Coordinates | null): Promise<string> {
+  const response = await api.post("/contact-session/initiate", { identifier, customMessage, ...(location ? { location } : {}) });
   const scannerToken: unknown = response.data?.scannerToken;
   if (typeof scannerToken !== "string" || scannerToken.length === 0) {
     throw new Error("The chat could not be opened. Please try again.");
@@ -34,6 +35,6 @@ export async function startContactSession(identifier: string, customMessage: str
   return scannerToken;
 }
 
-export const sendScanAlert = async (identifier: string, alertType: AlertType, method: AlertMethod): Promise<void> => {
-  await api.post(`/scan/${identifier}/alert`, { alertType, method });
+export const sendScanAlert = async (identifier: string, alertType: AlertType, method: AlertMethod, location?: Coordinates | null): Promise<void> => {
+  await api.post(`/scan/${identifier}/alert`, { alertType, method, ...(location ? { location } : {}) });
 };

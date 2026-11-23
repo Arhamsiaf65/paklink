@@ -2,10 +2,13 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 import scanService from "./scan.service.js";
 import { AppError } from "../../utils/AppError.js";
+import { coordinatesSchema } from "../../lib/coordinates.js";
 
 const triggerAlertSchema = z.object({
     alertType: z.string().min(1, "Alert type is required"),
-    method: z.enum(["whatsapp", "phone", "emergency"]),
+    method: z.enum(["whatsapp", "emergency"]),
+    /** Where the scanner is, if they allowed location; sent along with emergency alerts. */
+    location: coordinatesSchema.optional(),
 });
 
 const getAssetPublicDetails = async (req: Request, res: Response) => {
@@ -36,8 +39,8 @@ const triggerAlert = async (req: Request, res: Response) => {
     }
 
     try {
-        const { alertType, method } = parsed.data;
-        const result = await scanService.triggerAlert(identifier as string, alertType, method);
+        const { alertType, method, location } = parsed.data;
+        const result = await scanService.triggerAlert(identifier as string, alertType, method, location);
         res.status(200).json(result);
     } catch (error: any) {
         throw new AppError(error.message || "Failed to trigger alert", error.statusCode || 400);

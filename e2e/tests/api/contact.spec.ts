@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
+import { E2E_URLS } from "../../support/env";
 import { bearer, createActor, type Actor } from "../../support/users";
 import { stickerOnNewVehicle } from "../../support/stickers";
 import { waitForSms } from "../../support/otp";
@@ -38,6 +39,46 @@ test.describe("Anonymous contact sessions", () => {
     const ownerView = await ownerSession.json();
     expect(ownerView.role).toBe("OWNER");
     expect(ownerView.messages.map((m: { content: string }) => m.content)).toEqual(["Your car is blocking my driveway"]);
+  });
+
+  test("each scanner gets a private chat: strangers never see each other's messages", async ({ request, playwright }) => {
+    const { sticker } = await stickerOnNewVehicle(playwright, owner);
+    const scanner = async (message: string) => {
+      const context = await playwright.request.newContext({ baseURL: E2E_URLS.backend });
+      const initiated = await context.post("/api/contact-session/initiate", { data: { identifier: sticker.code, customMessage: message } });
+      expect(initiated.status(), await initiated.text()).toBe(200);
+      return { context, token: (await initiated.json()).scannerToken as string };
+    };
+
+    const a = await scanner("A: my secret message");
+    const b = await scanner("B: hello from someone else");
+    const c = await scanner("C: and a third person");
+    expect(new Set([a.token, b.token, c.token]).size).toBe(3);
+
+    const contentsSeenBy = async (token: string) => {
+      const session = await loadSession(request, token);
+      expect(session.status(), await session.text()).toBe(200);
+      return (await session.json()).messages.map((m: { content: string }) => m.content);
+    };
+    expect(await contentsSeenBy(a.token)).toEqual(["A: my secret message"]);
+    expect(await contentsSeenBy(b.token)).toEqual(["B: hello from someone else"]);
+    expect(await contentsSeenBy(c.token)).toEqual(["C: and a third person"]);
+
+    await Promise.all([a.context.dispose(), b.context.dispose(), c.context.dispose()]);
+  });
+
+  test("a sticker cannot be flooded with conversations", async ({ playwright }) => {
+    const { sticker } = await stickerOnNewVehicle(playwright, owner);
+    const open = () =>
+      playwright.request.newContext({ baseURL: E2E_URLS.backend }).then(async (context) => {
+        const response = await context.post("/api/contact-session/initiate", { data: { identifier: sticker.code, customMessage: "hi" } });
+        await context.dispose();
+        return response.status();
+      });
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) statuses.push(await open());
+    expect(statuses.slice(0, 5)).toEqual([200, 200, 200, 200, 200]);
+    expect(statuses[5]).toBe(429);
   });
 
   test("an event incident report opens a chat for the reporter and the driver", async ({ request, playwright }) => {

@@ -2,6 +2,7 @@ import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../utils/AppError.js";
 import { smsWorker } from "../sms/sms.service.js";
 import crypto from "crypto";
+import type { Coordinates } from "../../lib/coordinates.js";
 import { uploadToCloudinary, deleteFromCloudinary } from "../../utils/cloudinary.js";
 import { io } from "../../lib/socket.js";
 import { webAppLink } from "../../config/urls.js";
@@ -12,8 +13,9 @@ import { stopCallsForInteraction } from "../calls/call.socket.js";
 
 const generateSecureToken = () => crypto.randomBytes(32).toString('hex');
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const MAX_OPEN_CONVERSATIONS_PER_STICKER = 5;
 
-const initiateContact = async (identifier: string, initialMessage?: string) => {
+const initiateContact = async (identifier: string, initialMessage?: string, location?: Coordinates) => {
     // 1. Resolve asset and owner
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
 
@@ -62,20 +64,14 @@ const initiateContact = async (identifier: string, initialMessage?: string) => {
         throw new AppError("Owner does not have a registered phone number", 400);
     }
 
-    // Check if an ACTIVE session already exists for this sticker to prevent spamming
-    const existingActive = await prisma.qRInteraction.findFirst({
-        where: {
-            stickerId,
-            status: "ACTIVE",
-            expiresAt: { gt: new Date() }
-        }
+    // Every scan is its own private conversation with its own tokens. Handing an existing chat's token to
+    // the next scanner would let strangers read each other's messages, so it is never done. To stop one
+    // sticker from flooding its owner, only a few conversations may be open at once.
+    const openConversations = await prisma.qRInteraction.count({
+        where: { stickerId, status: "ACTIVE", expiresAt: { gt: new Date() } }
     });
-
-    if (existingActive) {
-        return {
-            message: "Session already active",
-            scannerToken: existingActive.scannerToken
-        };
+    if (openConversations >= MAX_OPEN_CONVERSATIONS_PER_STICKER) {
+        throw new AppError("Several people are already contacting this owner. Please try again in a few minutes.", 429);
     }
 
     // 2. Generate secure tokens
@@ -116,6 +112,24 @@ const initiateContact = async (identifier: string, initialMessage?: string) => {
                 status: "SENT",
                 sentAt: new Date(),
                 messageType: "TEXT",
+            }
+        });
+    }
+
+    // 4.6. The scanner's position, when they allowed it, opens the chat as a map link the owner can tap
+    if (location) {
+        await prisma.message.create({
+            data: {
+                interactionId: interaction.id,
+                senderSessionId: anonymousSession.id,
+                senderRole: "SCANNER",
+                receiverUserId: asset.userId,
+                content: "",
+                status: "SENT",
+                sentAt: new Date(),
+                messageType: "LOCATION",
+                latitude: location.latitude,
+                longitude: location.longitude,
             }
         });
     }

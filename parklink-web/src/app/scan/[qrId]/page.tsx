@@ -22,6 +22,7 @@ import type { PlateComparison } from "@/lib/plate-match";
 import { getApiErrorMessage, isRateLimited } from "@/lib/api-error";
 import { REPORTS_OWN_ERROR } from "@/lib/query-client";
 import { notify } from "@/lib/notify";
+import { getCoordinates } from "@/lib/geolocation";
 import { cn } from "@/lib/utils";
 import { fetchScanTarget, sendScanAlert, startContactSession, type AlertMethod, type AlertType } from "@/services/scan.service";
 
@@ -75,15 +76,23 @@ export default function ScanPage() {
     onError: (chatError) => notify.error(getApiErrorMessage(chatError, "Could not start the chat. Please try again.")),
   });
 
+  // A call is a chat that rings at once: the scanner lands in the chat, ready to tap "Start call".
+  const startCall = useMutation({
+    mutationFn: async () => startContactSession(identifier, "", await getCoordinates()),
+    onSuccess: (scannerToken) => router.push(`/contact/s/${scannerToken}?call=1`),
+    onError: (callError) => notify.error(getApiErrorMessage(callError, "Could not start the call. Please try again.")),
+  });
+
   const sendAlert = useMutation({
-    mutationFn: (method: AlertMethod) => sendScanAlert(identifier, issue, method),
+    // The emergency contacts get the scanner's location too, when the phone allows it.
+    mutationFn: async (method: AlertMethod) => sendScanAlert(identifier, issue, method, await getCoordinates()),
     onSuccess: () => setStep(2),
     onError: (alertError) => notify.error(getApiErrorMessage(alertError, "Failed to send the alert. Please try again.")),
   });
 
   const plate = target?.registrationNumber ?? identifier;
   const isEmergency = EMERGENCY_ISSUES.has(issue);
-  const busy = startChat.isPending || sendAlert.isPending;
+  const busy = startChat.isPending || sendAlert.isPending || startCall.isPending;
 
   if (isLoading) {
     return (
@@ -145,7 +154,7 @@ export default function ScanPage() {
         <VerifyCarDialog registration={target.registrationNumber} open={isVerifying} onClose={() => setIsVerifying(false)} onResult={setVerification} />
       )}
 
-      <Steps size="small" current={step} className="!mb-4" items={[{ title: "Issue" }, { title: "Contact" }, { title: "Sent" }]} />
+      <Steps size="small" responsive={false} current={step} className="!mb-4" items={[{ title: "Issue" }, { title: "Contact" }, { title: "Sent" }]} />
 
       <Card>
         {step === 0 && (
@@ -211,9 +220,9 @@ export default function ScanPage() {
                 <ContactOption
                   icon={<PhoneOutlined />}
                   title="Anonymous Call"
-                  description="Masked voice connection"
-                  onClick={() => sendAlert.mutate("phone")}
-                  loading={sendAlert.isPending && sendAlert.variables === "phone"}
+                  description="Masked voice call; the owner also sees where you are"
+                  onClick={() => startCall.mutate()}
+                  loading={startCall.isPending}
                   disabled={busy}
                 />
               )}
@@ -221,7 +230,7 @@ export default function ScanPage() {
                 <ContactOption
                   icon={<AlertOutlined />}
                   title="Emergency Broadcast"
-                  description={isEmergency ? "Notify the owner's emergency contacts" : "Only for collisions and security risks"}
+                  description={isEmergency ? "Notify the owner's emergency contacts, with your location" : "Only for collisions and security risks"}
                   onClick={() => sendAlert.mutate("emergency")}
                   loading={sendAlert.isPending && sendAlert.variables === "emergency"}
                   disabled={busy || !isEmergency}
