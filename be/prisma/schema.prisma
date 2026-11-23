@@ -313,6 +313,8 @@ model GateAccessLog {
 model AnonymousSession {
   id             String           @id @default(uuid())
   tokenHash      String           @unique
+  /// Hash of a long-lived cookie on the scanner's browser: how a block follows the device to its next scan.
+  deviceHash     String?
   createdAt      DateTime         @default(now())
   lastSeenAt     DateTime         @default(now())
   blockedBy      BlockedSession[]
@@ -321,6 +323,7 @@ model AnonymousSession {
   qrInteractions QRInteraction[]
 
   @@index([lastSeenAt])
+  @@index([deviceHash])
 }
 
 model QRInteraction {

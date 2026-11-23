@@ -67,6 +67,25 @@ test.describe("Anonymous contact sessions", () => {
     await Promise.all([a.context.dispose(), b.context.dispose(), c.context.dispose()]);
   });
 
+  test("an owner's block follows the scanner's browser to its next scan, but not other people", async ({ playwright }) => {
+    const { sticker } = await stickerOnNewVehicle(playwright, owner);
+    const initiate = (context: APIRequestContext) => context.post("/api/contact-session/initiate", { data: { identifier: sticker.code, customMessage: "hello" } });
+
+    const troublemaker = await playwright.request.newContext({ baseURL: E2E_URLS.backend });
+    expect((await initiate(troublemaker)).status()).toBe(200);
+    const [, ownerToken] = await waitForSms(owner.user.phoneNumber, OWNER_LINK);
+    expect((await troublemaker.post(`/api/contact-session/session/${ownerToken}/block`)).status()).toBe(204);
+
+    // Same browser (same cookies), scanning the same sticker again: refused.
+    const again = await initiate(troublemaker);
+    expect(again.status(), await again.text()).toBe(403);
+
+    // Someone else, on another device, is unaffected.
+    const stranger = await playwright.request.newContext({ baseURL: E2E_URLS.backend });
+    expect((await initiate(stranger)).status()).toBe(200);
+    await Promise.all([troublemaker.dispose(), stranger.dispose()]);
+  });
+
   test("a sticker cannot be flooded with conversations", async ({ playwright }) => {
     const { sticker } = await stickerOnNewVehicle(playwright, owner);
     const open = () =>

@@ -1,9 +1,25 @@
 import type { Request, Response, NextFunction } from "express";
 import contactService from "./contact.service.js";
 import { verifyAccessToken } from "../../utils/jwt.util.js";
+import crypto from "node:crypto";
 import { z } from "zod";
 import { AppError } from "../../utils/AppError.js";
 import { coordinatesSchema } from "../../lib/coordinates.js";
+
+/** Long-lived, HttpOnly cookie that tells one scanner browser from another, so an owner's block can follow the device. */
+const SCANNER_DEVICE_COOKIE = "scannerDevice";
+const SCANNER_DEVICE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+
+const hashDevice = (deviceId: string) => crypto.createHash("sha256").update(deviceId).digest("hex");
+
+/** The scanner's device id, created and stored in a cookie on the first scan. Returns its hash only. */
+const identifyScannerDevice = (req: Request, res: Response): string => {
+    const existing = req.cookies?.[SCANNER_DEVICE_COOKIE];
+    if (typeof existing === "string" && /^[a-f0-9]{64}$/.test(existing)) return hashDevice(existing);
+    const deviceId = crypto.randomBytes(32).toString("hex");
+    res.cookie(SCANNER_DEVICE_COOKIE, deviceId, { httpOnly: true, secure: true, sameSite: "lax", maxAge: SCANNER_DEVICE_MAX_AGE_MS });
+    return hashDevice(deviceId);
+};
 
 const initiateSchema = z.object({
     identifier: z.string().min(1),
@@ -17,7 +33,7 @@ const initiateContact = async (req: Request, res: Response, next: NextFunction) 
         const parsed = initiateSchema.safeParse(req.body);
         if (!parsed.success) throw new AppError("Invalid input", 400);
         const { identifier, customMessage, location } = parsed.data;
-        const result = await contactService.initiateContact(identifier, customMessage, location);
+        const result = await contactService.initiateContact(identifier, customMessage, location, identifyScannerDevice(req, res));
         res.status(200).json(result);
     } catch (error) {
         next(error);

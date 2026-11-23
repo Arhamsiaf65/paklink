@@ -192,6 +192,17 @@ const alertOwnerOfIncomingCall = async (callId: string, interactionId: string, o
     });
 };
 
+/** One more buzz for a call that is still ringing; the first alert (with the SMS) is `alertOwnerOfIncomingCall`. */
+const nudgeOwnerOfRingingCall = async (interactionId: string) => {
+    const interaction = await loadInteraction(interactionId);
+    if (!interaction?.ownerToken) return;
+    pushService.notifyOwnerOfChat(interaction.ownerUserId, interaction.ownerToken, {
+        title: "Incoming call on PakLink",
+        body: "Still ringing. Tap to answer.",
+        ring: true,
+    });
+};
+
 const notifyOwnerOfMissedCall = async (interactionId: string) => {
     const interaction = await loadInteraction(interactionId);
     if (!interaction) return;
@@ -220,6 +231,7 @@ export default {
     callDurationSeconds,
     callsAllowedFor,
     alertOwnerOfIncomingCall,
+    nudgeOwnerOfRingingCall,
     notifyOwnerOfMissedCall,
     closeOrphanedCalls,
     describeCallEvent,

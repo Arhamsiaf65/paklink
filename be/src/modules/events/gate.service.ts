@@ -10,6 +10,8 @@ import { sendSmsImmediate } from '../sms/sms.service.js';
 import { resolveEventStatus } from './event.lifecycle.js';
 import { findKnownDriver, markKnownDriverUsed, rememberDriver } from './known-driver.service.js';
 import { maskPhone, plateKeyOf } from './plate.util.js';
+import { findPakLinkOwner } from './plate-owner.js';
+import { notifyVehicleEntered, notifyVehicleExited } from './vehicle-movement.notifications.js';
 
 /**
  * Gate entry. A car is admitted only with a verified driver number: either the driver reads out a
@@ -69,16 +71,7 @@ const parkedVisit = (eventId: string, plateKey: string) =>
     prisma.eventVehicle.findFirst({ where: { eventId, plateKey, entryStatus: 'ENTERED' }, include: { slot: { select: { label: true } } } });
 
 /** The phone of a PakLink user who registered this plate (their number was verified when they signed up). */
-const findPakLinkOwnerPhone = async (plateKey: string): Promise<string | null> => {
-    const digits = plateKey.replace(/\D/g, '');
-    if (!digits) return null;
-    const candidates = await prisma.vehicle.findMany({
-        where: { registrationNumber: { contains: digits } },
-        include: { asset: { include: { user: { select: { phoneNumber: true } } } } },
-        take: 25,
-    });
-    return candidates.find((vehicle) => plateKeyOf(vehicle.registrationNumber) === plateKey)?.asset.user.phoneNumber ?? null;
-};
+const findPakLinkOwnerPhone = async (plateKey: string): Promise<string | null> => (await findPakLinkOwner(plateKey))?.phoneNumber ?? null;
 
 interface Recognition {
     via: RecognisedVia;
@@ -204,16 +197,6 @@ const admit = async (admission: Admission) => {
     }
 };
 
-const textParkingDetails = async (phoneNumber: string, slotLabel: string, forgetToken: string | null) => {
-    const forget = forgetToken ? ` PakLink will remember your number and plate for 12 months. Forget me: ${webAppLink(`/forget/${forgetToken}`)}` : '';
-    try {
-        await sendSmsImmediate(phoneNumber, `You are parked at ${slotLabel}.${forget}`);
-    } catch (error) {
-        // The car is already admitted; a failed courtesy text must not undo or block that.
-        console.error('[gate] could not text the parking details', error);
-    }
-};
-
 /** Step 2: the driver's code (or, for a recognised car, nothing) is confirmed and the car is parked. */
 export const confirmEntry = async (eventId: string, entryId: string, code: string | undefined) => {
     await loadOpenEvent(eventId);
@@ -239,7 +222,7 @@ export const confirmEntry = async (eventId: string, entryId: string, code: strin
 
     if (pending.knownDriverId) await markKnownDriverUsed(pending.knownDriverId);
     const forgetToken = pending.rememberDriver ? await rememberDriver(pending.plateKey, pending.phoneNumber) : null;
-    void textParkingDetails(pending.phoneNumber, visit.slot?.label ?? 'your space', forgetToken);
+    void notifyVehicleEntered({ eventId, plateNumber: pending.plateNumber, plateKey: pending.plateKey, driverPhone: pending.phoneNumber, at: visit.entryTime ?? new Date(), slotLabel: visit.slot?.label ?? null, forgetToken });
     return visit;
 };
 
@@ -248,7 +231,7 @@ export const overrideEntry = async (eventId: string, input: { plateNumber: strin
     await loadOpenEvent(eventId);
     const plateKey = plateKeyOf(input.plateNumber);
     if (plateKey.length < MIN_PLATE_KEY_LENGTH) throw new AppError('Enter the number plate.', 400);
-    return admit({
+    const visit = await admit({
         eventId,
         plateNumber: input.plateNumber.trim(),
         plateKey,
@@ -256,6 +239,8 @@ export const overrideEntry = async (eventId: string, input: { plateNumber: strin
         contactVerified: false,
         overrideReason: input.reason,
     });
+    void notifyVehicleEntered({ eventId, plateNumber: visit.plateNumber, plateKey, driverPhone: input.eventPhone ?? null, at: visit.entryTime ?? new Date(), slotLabel: visit.slot?.label ?? null, forgetToken: null });
+    return visit;
 };
 
 /** The car leaves: it is marked exited and its space is free for the next car. */
@@ -265,5 +250,7 @@ export const exitVisit = async (eventId: string, visitId: string) => {
         data: { entryStatus: 'EXITED', exitTime: new Date(), slotId: null },
     });
     if (left.count === 0) throw new AppError('That car is not inside.', 404);
-    return prisma.eventVehicle.findUniqueOrThrow({ where: { id: visitId } });
+    const visit = await prisma.eventVehicle.findUniqueOrThrow({ where: { id: visitId } });
+    void notifyVehicleExited({ eventId, plateNumber: visit.plateNumber, plateKey: visit.plateKey, driverPhone: visit.eventPhone, at: visit.exitTime ?? new Date() });
+    return visit;
 };

@@ -15,7 +15,7 @@ const generateSecureToken = () => crypto.randomBytes(32).toString('hex');
 const SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes
 const MAX_OPEN_CONVERSATIONS_PER_STICKER = 5;
 
-const initiateContact = async (identifier: string, initialMessage?: string, location?: Coordinates) => {
+const initiateContact = async (identifier: string, initialMessage?: string, location?: Coordinates, deviceHash?: string) => {
     // 1. Resolve asset and owner
     const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
 
@@ -64,6 +64,17 @@ const initiateContact = async (identifier: string, initialMessage?: string, loca
         throw new AppError("Owner does not have a registered phone number", 400);
     }
 
+    // A person the owner blocked stays blocked from this browser: a new scan must not reopen the chat.
+    if (deviceHash) {
+        const blocked = await prisma.blockedSession.findFirst({
+            where: { ownerUserId: asset.userId, session: { deviceHash } },
+            select: { id: true },
+        });
+        if (blocked) {
+            throw new AppError("This owner is not accepting messages from this device.", 403);
+        }
+    }
+
     // Every scan is its own private conversation with its own tokens. Handing an existing chat's token to
     // the next scanner would let strangers read each other's messages, so it is never done. To stop one
     // sticker from flooding its owner, only a few conversations may be open at once.
@@ -82,7 +93,8 @@ const initiateContact = async (identifier: string, initialMessage?: string, loca
     // 3. Create AnonymousSession for the scanner
     const anonymousSession = await prisma.anonymousSession.create({
         data: {
-            tokenHash: crypto.createHash('sha256').update(scannerToken).digest('hex')
+            tokenHash: crypto.createHash('sha256').update(scannerToken).digest('hex'),
+            ...(deviceHash ? { deviceHash } : {}),
         }
     });
 
