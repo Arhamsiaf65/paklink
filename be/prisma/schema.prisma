@@ -31,6 +31,7 @@ model User {
   orders               Order[]
   vehicleRegistrations VehicleRegistration[]
   pushSubscriptions    PushSubscription[]
+  supportQueries       SupportQuery[]
   /// Quiet hours as minutes of the Pakistani day (0-1439); both null when off. May wrap past midnight.
   quietHoursStart      Int?
   quietHoursEnd        Int?
@@ -469,14 +470,25 @@ model Order {
 }
 
 model SupportQuery {
-  id        String      @id @default(uuid())
-  name      String
-  email     String
-  subject   String
-  message   String
-  status    QueryStatus @default(OPEN)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id          String      @id @default(uuid())
+  /// The signed-in user who raised it; null for requests that came from the public contact form.
+  userId      String?
+  name        String
+  email       String      @default("")
+  /// How support reaches a signed-in user: the number on their account.
+  phoneNumber String?
+  subject     String
+  message     String
+  status      QueryStatus @default(OPEN)
+  /// Support's answer, written when the admin resolves the query; the user reads it in the app.
+  reply       String?
+  repliedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  user        User?       @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([status])
 }
 
 enum QueryStatus {
@@ -519,6 +531,8 @@ enum OrderStatus {
   PAID
   PROCESSING
   COMPLETED
+  /// Withdrawn by the customer before anything was printed.
+  CANCELLED
 }
 
 enum StickerPlan {

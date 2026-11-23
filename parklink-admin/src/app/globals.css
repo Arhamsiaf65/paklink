@@ -271,57 +271,21 @@ input:-webkit-autofill:focus {
 }
 .sticker-grid {
     display: grid;
-    grid-template-columns: repeat(3, 58mm);
-    gap: 6mm;
+    grid-template-columns: repeat(2, 90mm);
+    gap: 7mm 6mm;
     justify-content: center;
 }
+/* The sticker face scales to its container, so the tile only sets the printed size: 90 mm wide, 37.5 mm tall. */
 .sticker-tile {
-    width: 58mm;
-    height: 58mm;
+    width: 90mm;
     margin: 0;
-    padding: 3mm;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1.6mm;
-    border: 0.6mm solid var(--sticker-border, #000);
+    padding: 0;
     outline: 0.25mm dashed #000; /* cut line, just outside the sticker */
     outline-offset: 1.2mm;
-    border-radius: 4mm;
-    background: var(--sticker-face, #fff);
-    color: var(--sticker-text, #000);
+    border-radius: 4.5mm;
     break-inside: avoid;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-}
-/* The QR always sits on a white panel so it scans in every design. */
-.sticker-qr-panel {
-    display: block;
-    padding: 1.5mm;
-    border-radius: 1.5mm;
-    background: #fff;
-    line-height: 0;
-}
-.sticker-brand {
-    font-size: 4.2mm;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-}
-.sticker-qr {
-    width: 33mm;
-    height: 33mm;
-}
-.sticker-hint {
-    margin: 0;
-    font-size: 2.8mm;
-}
-.sticker-code {
-    margin: 0;
-    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-    font-size: 3.6mm;
-    font-weight: 700;
-    letter-spacing: 0.06em;
 }
 
 @page {
@@ -349,4 +313,15 @@ input:-webkit-autofill:focus {
         border: 0;
         border-radius: 0;
     }
+}
+
+/* Bulk print: orders are packed one after another; an order's slip and stickers stay together where they fit. */
+.sticker-order {
+    break-inside: avoid;
+}
+.sticker-run--page-per-order .sticker-order + .sticker-order {
+    break-before: page;
+}
+.sticker-order .sticker-sheet {
+    margin-bottom: 16px;
 }

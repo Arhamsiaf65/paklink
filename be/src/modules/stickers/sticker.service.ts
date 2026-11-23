@@ -20,6 +20,9 @@ const activateSticker = async (userId: string, stickerId: string) => {
     if (sticker.order?.status === "PENDING") {
         throw new AppError("This sticker becomes available once its order is paid", 403);
     }
+    if (sticker.order && sticker.order.fulfilment !== "DELIVERED" && sticker.order.status !== "COMPLETED") {
+        throw new AppError("This sticker is still on its way to you. You can activate it once it arrives.", 403);
+    }
     if (sticker.status !== "AVAILABLE") {
         throw new AppError(`Sticker cannot be activated (current status: ${sticker.status})`, 400);
     }
@@ -53,7 +56,7 @@ const attachStickerToAsset = async (userId: string, stickerId: string, assetId: 
         throw new AppError("Asset not found", 404);
     }
 
-    return stickerRepository.attachToAsset(stickerId, assetId);
+    return stickerRepository.attachToAssetIfFree(stickerId, assetId);
 };
 
 const detachStickerFromAsset = async (userId: string, stickerId: string) => {

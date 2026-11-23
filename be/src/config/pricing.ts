@@ -24,7 +24,7 @@ export type StickerBundle = keyof typeof STICKER_BUNDLES;
 
 /** Event parking: a base fee, plus the event's length and the number of cars it can hold. */
 export const EVENT_FEES = {
-    base: 14_000,
-    perHour: 1_400,
-    perVehicle: 140,
+    base: 500,
+    perHour: 50,
+    perVehicle: 5,
 } as const;

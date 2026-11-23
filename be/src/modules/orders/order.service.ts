@@ -129,6 +129,29 @@ const confirmCashOnDeliveryOrder = async (orderId: string) => {
     return paidOrder;
 };
 
+/**
+ * The customer withdraws an order that has not been paid and not been printed yet. Its unissued stickers are
+ * removed, and an open card payment is cancelled so the customer cannot be charged for it afterwards.
+ */
+const cancelOrder = async (orderId: string, userId: string) => {
+    const order = await orderRepository.getOrderById(orderId);
+    if (!order) throw new AppError("Order not found", 404);
+    if (order.userId !== userId) throw new AppError("Unauthorized", 403);
+    if (order.status !== "PENDING" || order.fulfilment !== "NEW") {
+        throw new AppError(order.status === "CANCELLED" ? "This order is already cancelled" : "This order can no longer be cancelled; it is paid or already being prepared", 409);
+    }
+
+    if (order.paymentMethod === "STRIPE" && order.stripePaymentIntentId && isStripeConfigured()) {
+        await stripe.paymentIntents.cancel(order.stripePaymentIntentId).catch((error) => {
+            // An intent that already succeeded or was cancelled cannot be cancelled again; the order check above decides.
+            console.warn("[orders] could not cancel the payment intent", error?.message ?? error);
+        });
+    }
+    const cancelled = await orderRepository.cancelPendingOrder(order.id);
+    if (!cancelled) throw new AppError("This order can no longer be cancelled", 409);
+    return cancelled;
+};
+
 const getUserOrders = async (userId: string) => {
     return orderRepository.getOrdersByUserId(userId);
 };
@@ -138,5 +161,6 @@ export default {
     confirmPayment,
     fulfillPaidOrder,
     confirmCashOnDeliveryOrder,
+    cancelOrder,
     getUserOrders,
 };

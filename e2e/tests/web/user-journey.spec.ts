@@ -101,7 +101,7 @@ test.describe("Driver journey", () => {
     await page.getByText("Cash on Delivery (COD)").click();
     await page.getByRole("button", { name: "Continue to Payment" }).click();
 
-    await expect(page.getByRole("heading", { name: "Order Placed Successfully!" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Order placed/ })).toBeVisible();
   });
 
   test("logging out returns to sign-in", async ({ page, backend }) => {

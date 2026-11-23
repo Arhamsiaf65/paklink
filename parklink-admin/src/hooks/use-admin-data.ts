@@ -7,11 +7,15 @@ import {
   approveEvent,
   confirmCashOrder,
   dispatchOrder,
+  downloadReport,
   markOrderDelivered,
   markOrderPrinted,
   fetchEvents,
   fetchOrders,
+  fetchBulkOrderStickers,
   fetchOrderStickers,
+  type ReportType,
+  markOrdersPrinted,
   fetchQueries,
   fetchUsers,
   resolveQuery,
@@ -30,6 +34,21 @@ export const usePlatformOrders = () => useQuery({ queryKey: KEYS.orders, queryFn
 /** The printable stickers of one order. */
 export const useOrderStickers = (orderId: string) =>
   useQuery({ queryKey: [...KEYS.orders, orderId, "stickers"], queryFn: () => fetchOrderStickers(orderId) });
+/** The stickers of several orders, for one combined print run. */
+export const useBulkOrderStickers = (orderIds: string[]) =>
+  useQuery({ queryKey: [...KEYS.orders, "bulk", [...orderIds].sort().join(",")], queryFn: () => fetchBulkOrderStickers(orderIds), enabled: orderIds.length > 0 });
+
+export function useMarkOrdersPrinted() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: markOrdersPrinted,
+    onSuccess: ({ printed, skipped }) => {
+      notify.success(`${printed} order${printed === 1 ? "" : "s"} marked as printed${skipped ? `; ${skipped} skipped (unpaid, cancelled or already printed)` : ""}.`);
+      return queryClient.invalidateQueries({ queryKey: KEYS.orders });
+    },
+    onError: (error) => notify.error(getApiErrorMessage(error, "Failed to update the orders.")),
+  });
+}
 export const useSupportQueries = () => useQuery({ queryKey: KEYS.queries, queryFn: fetchQueries });
 export const usePlatformEvents = () => useQuery({ queryKey: KEYS.events, queryFn: fetchEvents });
 
@@ -65,5 +84,23 @@ export function useDispatchOrder() {
     onError: (error) => notify.error(getApiErrorMessage(error, "Failed to dispatch the order.")),
   });
 }
-export const useResolveQuery = () => useReviewAction(resolveQuery, KEYS.queries, "Query marked as resolved.", "Failed to resolve the query.");
+/** Builds and downloads a PDF report. */
+export const useDownloadReport = () =>
+  useMutation({
+    mutationFn: ({ type, from, to }: { type: ReportType; from?: string; to?: string }) => downloadReport(type, { from, to }),
+    onSuccess: () => notify.success("Report downloaded."),
+    onError: (error) => notify.error(getApiErrorMessage(error, "Could not build the report.")),
+  });
+
+export function useResolveQuery() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: resolveQuery,
+    onSuccess: () => {
+      notify.success("Query resolved.");
+      return Promise.all([queryClient.invalidateQueries({ queryKey: KEYS.queries }), queryClient.invalidateQueries({ queryKey: KEYS.overview })]);
+    },
+    onError: (error) => notify.error(getApiErrorMessage(error, "Failed to resolve the query.")),
+  });
+}
 export const useApproveEvent = () => useReviewAction(approveEvent, KEYS.events, "Event approved.", "Failed to approve the event.");

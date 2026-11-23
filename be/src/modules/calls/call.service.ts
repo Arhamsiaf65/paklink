@@ -60,7 +60,7 @@ const loadInteraction = (interactionId: string) =>
             sessionId: true,
             ownerUserId: true,
             ownerToken: true,
-            sticker: { select: { asset: { select: { allowCalls: true, vehicle: { select: { registrationNumber: true } } } } } },
+            sticker: { select: { plan: true, asset: { select: { allowCalls: true, vehicle: { select: { registrationNumber: true } } } } } },
             owner: { select: { phoneNumber: true, quietHoursStart: true, quietHoursEnd: true } },
         },
     });
@@ -70,15 +70,20 @@ type CallInteraction = NonNullable<Awaited<ReturnType<typeof loadInteraction>>>;
 const isOpen = (interaction: Pick<CallInteraction, "status" | "expiresAt">) =>
     interaction.status === "ACTIVE" && (interaction.expiresAt === null || interaction.expiresAt > new Date());
 
-/** Whether the vehicle's owner accepts calls at all (the per-vehicle "Allow anonymous calls" switch). */
+/** Voice calls come with the Pro and Premium plans; Simple stickers offer messaging and emergency contacts only. */
+const planAllowsCalls = (plan: "SIMPLE" | "PRO" | "PREMIUM") => plan !== "SIMPLE";
+
+/** Whether this sticker's plan includes calls and its owner accepts them (the per-vehicle "Allow anonymous calls" switch). */
 const callsAllowedFor = async (stickerId: string | null): Promise<boolean> => {
     if (!stickerId) return true;
-    const sticker = await prisma.sticker.findUnique({ where: { id: stickerId }, select: { asset: { select: { allowCalls: true } } } });
-    return sticker?.asset?.allowCalls ?? true;
+    const sticker = await prisma.sticker.findUnique({ where: { id: stickerId }, select: { plan: true, asset: { select: { allowCalls: true } } } });
+    if (!sticker) return true;
+    return planAllowsCalls(sticker.plan) && (sticker.asset?.allowCalls ?? true);
 };
 
 /** Why a scanner may not ring the owner right now, or null when they may. Owners calling back are never limited. */
 const scannerRefusal = async (interaction: CallInteraction): Promise<CallRefusal | null> => {
+    if (interaction.sticker && !planAllowsCalls(interaction.sticker.plan)) return "calls_disabled";
     if (interaction.sticker?.asset && !interaction.sticker.asset.allowCalls) return "calls_disabled";
     if (inQuietHours(interaction.owner?.quietHoursStart ?? null, interaction.owner?.quietHoursEnd ?? null)) return "quiet_hours";
 

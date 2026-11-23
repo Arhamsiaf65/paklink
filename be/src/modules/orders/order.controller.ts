@@ -48,6 +48,13 @@ const confirmPayment = async (req: Request, res: Response) => {
     }
 };
 
+const cancelOrder = async (req: Request, res: Response) => {
+    const userId = req.user?.userId;
+    if (!userId) throw new AppError("Unauthorized", 401);
+    const order = await orderService.cancelOrder(req.params.id as string, userId);
+    res.status(200).json({ order });
+};
+
 const getUserOrders = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
@@ -59,5 +66,6 @@ const getUserOrders = async (req: Request, res: Response) => {
 export default {
     createOrder,
     confirmPayment,
+    cancelOrder,
     getUserOrders,
 };

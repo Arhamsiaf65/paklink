@@ -14,6 +14,7 @@ import incidentRouter from "../modules/incidents/incident.routes.js";
 import pushRouter from "../modules/push/push.routes.js";
 import notificationRouter from "../modules/notifications/notification.routes.js";
 import aiRouter from "../modules/ai/ai.routes.js";
+import supportRouter from "../modules/support/support.routes.js";
 
 const rootRouter = Router();
 
@@ -21,6 +22,7 @@ rootRouter.use("/auth", authRouter);
 rootRouter.use("/push", pushRouter);
 rootRouter.use("/notifications", notificationRouter);
 rootRouter.use("/ai", aiRouter);
+rootRouter.use("/support", supportRouter);
 rootRouter.use("/admin-auth", adminAuthRouter);
 rootRouter.use("/stickers", stickerRouter);
 rootRouter.use("/assets", assetRouter);

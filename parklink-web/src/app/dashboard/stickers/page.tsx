@@ -22,6 +22,10 @@ import { ADD_VEHICLE_HREF } from "@/constants/routes";
 import { useAssets } from "@/hooks/use-assets";
 import { useActivateSticker, useAttachSticker, useDetachSticker, useReportSticker, useStickers } from "@/hooks/use-stickers";
 import type { Sticker } from "@/services/sticker.service";
+import { OrderTracking } from "@/components/orders/order-tracking";
+import { isInProgress } from "@/lib/order-tracking";
+import { fetchOrderList, orderReference } from "@/services/order.service";
+import { useQuery } from "@tanstack/react-query";
 import { usePagedItems } from "@/hooks/use-paged-items";
 import { ListPagination } from "@/components/ui/list-pagination";
 
@@ -31,6 +35,11 @@ const matchesFilter = (sticker: Sticker, filter: StatusFilter) =>
   filter === "ALL" ||
   (filter === "LOST" ? sticker.status === "REPORTED" || sticker.status === "INACTIVE" : sticker.status === filter);
 
+/** A sticker whose parcel has not arrived yet cannot be activated: there is nothing to stick on the car. */
+const isStillInTransit = (sticker: Sticker) => !!sticker.order && sticker.order.fulfilment !== "DELIVERED" && sticker.order.status !== "COMPLETED";
+
+const TRANSIT_LABEL = { NEW: "Being prepared", PRINTED: "Packing", DISPATCHED: "On the way", DELIVERED: "Delivered" } as const;
+
 function StickerCard({ sticker, onAttach }: { sticker: Sticker; onAttach: (sticker: Sticker) => void }) {
   const { modal } = App.useApp();
   const activate = useActivateSticker();
@@ -38,7 +47,7 @@ function StickerCard({ sticker, onAttach }: { sticker: Sticker; onAttach: (stick
   const report = useReportSticker();
 
   const actions: MenuProps["items"] = [
-    sticker.status === "AVAILABLE" && {
+    sticker.status === "AVAILABLE" && !isStillInTransit(sticker) && {
       key: "activate",
       icon: <PlayCircleOutlined />,
       label: "Activate Sticker",
@@ -87,7 +96,7 @@ function StickerCard({ sticker, onAttach }: { sticker: Sticker; onAttach: (stick
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <StatusTag status={sticker.status} />
+            {isStillInTransit(sticker) ? <StatusTag status="PROCESSING" label={TRANSIT_LABEL[sticker.order!.fulfilment]} /> : <StatusTag status={sticker.status} />}
             <Dropdown menu={{ items: actions }} trigger={["click"]} placement="bottomRight">
               <Button type="text" size="small" icon={<MoreOutlined />} aria-label="Sticker actions" className="-mr-1 -mt-1" />
             </Dropdown>
@@ -96,6 +105,13 @@ function StickerCard({ sticker, onAttach }: { sticker: Sticker; onAttach: (stick
           <p className="text-sm text-text-dim">{sticker.plan.charAt(0) + sticker.plan.slice(1).toLowerCase()} plan</p>
         </div>
       </div>
+
+      {isStillInTransit(sticker) && (
+        <p className="mb-0 mt-4 rounded-md border border-line bg-paper px-3 py-2.5 text-sm text-text-dim">
+          {sticker.order!.trackingNumber ? `${sticker.order!.courier} · Tracking ${sticker.order!.trackingNumber}. ` : ""}
+          You can activate it once it arrives.
+        </p>
+      )}
 
       {sticker.asset && (
         <div className="mt-4 flex items-center gap-3 rounded-md border border-line bg-paper px-3 py-2.5">
@@ -114,7 +130,10 @@ function AttachModal({ sticker, onClose }: { sticker: Sticker | null; onClose: (
   const { data: assets = [], isLoading: assetsLoading } = useAssets();
   const hasNoVehicles = !assetsLoading && assets.length === 0;
   const attach = useAttachSticker();
+  const { data: stickers = [] } = useStickers();
   const [assetId, setAssetId] = useState<string>();
+  // One vehicle carries one sticker: vehicles that already have one cannot be picked.
+  const vehiclesWithSticker = useMemo(() => new Set(stickers.map((candidate) => candidate.assetId).filter(Boolean)), [stickers]);
 
   const close = () => {
     setAssetId(undefined);
@@ -162,7 +181,8 @@ function AttachModal({ sticker, onClose }: { sticker: Sticker | null; onClose: (
                 onChange={setAssetId}
                 options={assets.map((asset) => ({
                   value: asset.id,
-                  label: `${asset.vehicle?.registrationNumber || asset.name} (${asset.type})`,
+                  disabled: vehiclesWithSticker.has(asset.id),
+                  label: `${asset.vehicle?.registrationNumber || asset.name} (${asset.type})${vehiclesWithSticker.has(asset.id) ? " · already has a sticker" : ""}`,
                 }))}
                 loading={assetsLoading}
               />
@@ -178,6 +198,8 @@ export default function StickersPage() {
   const { data: stickers = [], isLoading, isError, refetch } = useStickers();
   const [filter, setFilter] = useState<StatusFilter>("ALL");
   const [attaching, setAttaching] = useState<Sticker | null>(null);
+  const { data: orders = [] } = useQuery({ queryKey: ["orders"], queryFn: fetchOrderList });
+  const ordersInProgress = useMemo(() => orders.filter(isInProgress), [orders]);
 
   const tabs = useMemo(() => {
     const count = (value: StatusFilter) => stickers.filter((sticker) => matchesFilter(sticker, value)).length;
@@ -205,6 +227,21 @@ export default function StickersPage() {
         subtitle="Your PakLink QR stickers and the vehicles they protect."
         actions={buyButton}
       />
+
+      {ordersInProgress.length > 0 && (
+        <Card className="!mb-6" title="Your sticker orders on their way" styles={{ body: { padding: 20 } }}>
+          <ul className="m-0 list-none space-y-5 p-0">
+            {ordersInProgress.map((order) => (
+              <li key={order.id}>
+                <p className="mb-2 font-semibold text-text">
+                  {orderReference(order.id)} · {order.quantity} × {order.plan.charAt(0) + order.plan.slice(1).toLowerCase()} sticker{order.quantity === 1 ? "" : "s"}
+                </p>
+                <OrderTracking order={order} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Tabs activeKey={filter} onChange={(key) => setFilter(key as StatusFilter)} items={tabs} />
 

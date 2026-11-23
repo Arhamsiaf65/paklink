@@ -84,6 +84,19 @@ const markPaidAndProvisionStickers = async (id: string) => {
     });
 };
 
+/** PENDING and not yet printed -> CANCELLED, removing the stickers issued for it. Null when it was no longer cancellable. */
+const cancelPendingOrder = async (id: string) => {
+    return prisma.$transaction(async (tx) => {
+        const { count } = await tx.order.updateMany({
+            where: { id, status: "PENDING" as OrderStatus, fulfilment: "NEW" },
+            data: { status: "CANCELLED" as OrderStatus },
+        });
+        if (count === 0) return null;
+        await tx.sticker.deleteMany({ where: { orderId: id, status: "AVAILABLE", assetId: null } });
+        return tx.order.findUniqueOrThrow({ where: { id } });
+    });
+};
+
 const updateOrderStatus = async (id: string, status: OrderStatus) => {
     return prisma.order.update({
         where: { id },
@@ -103,6 +116,7 @@ export default {
     getOrderById,
     setPaymentIntent,
     markPaidAndProvisionStickers,
+    cancelPendingOrder,
     updateOrderStatus,
     getOrdersByUserId,
 };

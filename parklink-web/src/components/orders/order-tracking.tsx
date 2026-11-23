@@ -5,6 +5,9 @@ import type { StickerOrder } from "@/services/order.service";
 
 /** The order's journey: placed, printed and packed, with the courier, delivered. */
 export function OrderTracking({ order }: { order: StickerOrder }) {
+  if (order.status === "CANCELLED") {
+    return <p className="m-0 text-sm text-text-dim">This order was cancelled.</p>;
+  }
   if (isAwaitingPayment(order)) {
     return <p className="m-0 text-sm text-text-dim">Your order will be prepared once the card payment is complete.</p>;
   }

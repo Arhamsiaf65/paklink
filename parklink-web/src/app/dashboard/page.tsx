@@ -1,6 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { deliveryStage, isAwaitingPayment, isInProgress } from "@/lib/order-tracking";
+import { fetchOrderList, orderReference } from "@/services/order.service";
 import { Card, Col, Row, Segmented, Tag } from "antd";
 import {
   CarOutlined,
@@ -186,6 +189,33 @@ function protectionFacts(dashboard: DriverDashboard): Fact[] {
   ];
 }
 
+/** The newest sticker order that has not arrived yet: where it is, and a way to follow it. */
+function OrderInProgressBanner() {
+  const { data: orders = [] } = useQuery({ queryKey: ["orders"], queryFn: fetchOrderList });
+  const order = orders.find(isInProgress);
+  if (!order) return null;
+
+  const stage = isAwaitingPayment(order) ? "Waiting for payment" : deliveryStage(order).label;
+  const detail = order.trackingNumber ? `${order.courier} · Tracking ${order.trackingNumber}` : "We will update you here at every step.";
+
+  return (
+    <Card className="!mb-6" styles={{ body: { padding: 16 } }}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-primary-soft text-xl text-primary-text" aria-hidden="true">
+          <ShoppingOutlined />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="m-0 font-semibold text-text">
+            Your sticker order {orderReference(order.id)}: {stage}
+          </p>
+          <p className="m-0 text-sm text-text-dim">{detail}</p>
+        </div>
+        <LinkButton href="/dashboard/orders">Track order</LinkButton>
+      </div>
+    </Card>
+  );
+}
+
 function DashboardSkeleton() {
   return (
     <Row gutter={[20, 20]} aria-busy="true">
@@ -224,6 +254,7 @@ export default function DriverDashboardPage() {
       />
 
       <EnablePushPrompt className="!mb-6" />
+      <OrderInProgressBanner />
 
       {isLoading || !dashboard || !activity ? (
         isError ? (

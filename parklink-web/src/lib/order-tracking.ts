@@ -23,3 +23,10 @@ export function deliveryStage(order: Pick<StickerOrder, "fulfilment" | "status">
 /** A card order that has not been paid has nothing to prepare yet. */
 export const isAwaitingPayment = (order: Pick<StickerOrder, "status" | "paymentMethod">): boolean =>
   order.status === "PENDING" && order.paymentMethod === "STRIPE";
+
+/** The customer may still withdraw an order that is unpaid and that PakLink has not started on. */
+export const isCancellable = (order: Pick<StickerOrder, "status" | "fulfilment">): boolean => order.status === "PENDING" && order.fulfilment === "NEW";
+
+/** An order whose parcel has not reached the customer yet (cancelled orders are not on their way). */
+export const isInProgress = (order: Pick<StickerOrder, "status" | "fulfilment">): boolean =>
+  order.status !== "CANCELLED" && order.status !== "COMPLETED" && order.fulfilment !== "DELIVERED";

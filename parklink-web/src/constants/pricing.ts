@@ -18,7 +18,7 @@ export const STICKER_PLANS: StickerPlanOffer[] = [
     name: "Simple",
     price: 500,
     summary: "Essential protection with messaging and basic emergency contacts.",
-    features: ["Direct messaging via QR scan", "Up to 2 emergency contacts"],
+    features: ["Direct messaging via QR scan", "Up to 2 emergency contacts", "No voice calls (messages only)"],
   },
   {
     id: "PRO",
@@ -33,7 +33,7 @@ export const STICKER_PLANS: StickerPlanOffer[] = [
     name: "Premium",
     price: 2500,
     summary: "Every contact option, including direct SIM calling.",
-    features: ["Direct messaging via QR scan", "Unlimited emergency contacts", "In-app voice calls (VoIP)", "Direct SIM calling integration"],
+    features: ["Direct messaging via QR scan", "Unlimited emergency contacts", "In-app voice calls (VoIP)", "Direct SIM calling (coming soon)"],
   },
 ];
 
@@ -48,7 +48,7 @@ export const FAMILY_BUNDLE = {
 
 /** Event parking fees in rupees; must match EVENT_FEES in be/src/config/pricing.ts. */
 export const EVENT_FEES = {
-  base: 14_000,
-  perHour: 1_400,
-  perVehicle: 140,
+  base: 500,
+  perHour: 50,
+  perVehicle: 5,
 } as const;

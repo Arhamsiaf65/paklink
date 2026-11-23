@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button, Card, Empty, Input, Popconfirm, Table, Tabs, Tooltip, type TableProps } from "antd";
 import { CheckOutlined, CreditCardOutlined, DollarOutlined, PrinterOutlined, SearchOutlined } from "@ant-design/icons";
 import { AdminLayout } from "@/components/AdminLayout";
@@ -14,11 +15,14 @@ import { formatDate } from "@/lib/dates";
 import type { PlatformOrder } from "@/services/admin.service";
 import { tablePagination } from "@/lib/pagination";
 
+/** One print run handles at most this many orders (the server enforces the same limit). */
+const MAX_BULK_PRINT = 50;
+
 type OrderFilter = "ALL" | "TO_PRINT" | "TO_DISPATCH" | "ON_THE_WAY" | "CASH_DUE" | "DELIVERED";
 
 const isCashDue = (order: PlatformOrder) => order.paymentMethod === "COD" && order.status === "PENDING";
 /** Cash orders are printed and sent before the cash is collected; card orders only once paid. */
-const isPrintable = (order: PlatformOrder) => order.paymentMethod === "COD" || order.status !== "PENDING";
+const isPrintable = (order: PlatformOrder) => order.status !== "CANCELLED" && (order.paymentMethod === "COD" || order.status !== "PENDING");
 const isDelivered = (order: PlatformOrder) => order.fulfilment === "DELIVERED" || order.status === "COMPLETED";
 
 const FILTERS: { key: OrderFilter; label: string; matches: (order: PlatformOrder) => boolean }[] = [
@@ -114,6 +118,8 @@ export default function OrdersPage() {
   const { data: orders = [], isLoading, isError, refetch } = usePlatformOrders();
   const [filter, setFilter] = useState<OrderFilter>("ALL");
   const [search, setSearch] = useState("");
+  const router = useRouter();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const searched = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -123,6 +129,9 @@ export default function OrdersPage() {
 
   const activeFilter = FILTERS.find((candidate) => candidate.key === filter) ?? FILTERS[0];
   const visible = searched.filter(activeFilter.matches);
+  const printableVisible = visible.filter(isPrintable).slice(0, MAX_BULK_PRINT);
+
+  const printSelected = () => router.push(`/orders/print?ids=${selectedIds.join(",")}`);
 
   return (
     <AdminLayout>
@@ -150,8 +159,28 @@ export default function OrdersPage() {
         items={FILTERS.map(({ key, label, matches }) => ({ key, label: `${label} (${searched.filter(matches).length})` }))}
       />
 
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button type="primary" icon={<PrinterOutlined />} disabled={selectedIds.length === 0} onClick={printSelected}>
+          Print selected{selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+        </Button>
+        <Button disabled={printableVisible.length === 0} onClick={() => setSelectedIds(printableVisible.map((order) => order.id))}>
+          Select all shown ({printableVisible.length})
+        </Button>
+        {selectedIds.length > 0 && (
+          <Button type="text" onClick={() => setSelectedIds([])}>
+            Clear selection
+          </Button>
+        )}
+        <span className="text-sm text-text-dim">Tick orders to print their stickers together, up to {MAX_BULK_PRINT} at a time.</span>
+      </div>
+
       <Card styles={{ body: { padding: 0 } }}>
         <Table
+          rowSelection={{
+            selectedRowKeys: selectedIds,
+            onChange: (keys) => setSelectedIds(keys.map(String).slice(0, MAX_BULK_PRINT)),
+            getCheckboxProps: (order) => ({ disabled: !isPrintable(order), "aria-label": `Select order ${order.id.slice(0, 8).toUpperCase()}` }),
+          }}
           className="paklink-table"
           rowKey="id"
           columns={COLUMNS}

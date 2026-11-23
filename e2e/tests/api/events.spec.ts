@@ -34,8 +34,8 @@ test.describe("Event parking", () => {
 
   test("organizer creates an event with a parking layout", async () => {
     const event = await createEvent(organizer, { rowSlotCounts: [5, 3, 10] });
-    // Capacity is the number of spaces drawn: 18. Rs 14,000 base + Rs 1,400/h * 4h + Rs 140 * 18 spaces.
-    expect(event).toMatchObject({ paymentStatus: "MANUAL_VERIFICATION", price: 22_120 });
+    // Capacity is the number of spaces drawn: 18. Rs 500 base + Rs 50/h * 4h + Rs 5 * 18 spaces.
+    expect(event).toMatchObject({ paymentStatus: "MANUAL_VERIFICATION", price: 790 });
 
     const listed = await (await organizer.api.get("/api/admin/events", { headers: bearer(organizer.token) })).json();
     expect(listed.data.events.map((e: { id: string }) => e.id)).toContain(event.id);
@@ -332,8 +332,8 @@ test.describe("Parking layout editing", () => {
     expect(areas[1].slots[0].label).toBe("B-1-01");
 
     const dashboard = (await (await organizer.api.get(`/api/admin/events/${event.id}/dashboard`, { headers: bearer(organizer.token) })).json()).data;
-    // 11 spaces: Rs 14,000 base + Rs 1,400/h * 4h + Rs 140 * 11
-    expect(dashboard.event).toMatchObject({ capacity: 11, price: 21_140 });
+    // 11 spaces: Rs 500 base + Rs 50/h * 4h + Rs 5 * 11
+    expect(dashboard.event).toMatchObject({ capacity: 11, price: 755 });
     expect(dashboard.stats.capacity).toBe(11);
     await organizer.api.dispose();
   });

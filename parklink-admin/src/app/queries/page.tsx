@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, Empty, Table, Tabs, type TableProps } from "antd";
+import { Button, Card, Empty, Form, Input, Modal, Table, Tabs, type TableProps } from "antd";
 import { CheckOutlined } from "@ant-design/icons";
 import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
@@ -16,10 +16,29 @@ type QueryFilter = "ALL" | SupportQuery["status"];
 
 function ResolveButton({ query }: { query: SupportQuery }) {
   const resolve = useResolveQuery();
+  const [open, setOpen] = useState(false);
+  const [form] = Form.useForm<{ reply: string }>();
+
+  const submit = async ({ reply }: { reply: string }) => {
+    await resolve.mutateAsync({ queryId: query.id, reply: reply?.trim() || undefined });
+    setOpen(false);
+  };
+
   return (
-    <Button type="primary" size="small" icon={<CheckOutlined />} loading={resolve.isPending} onClick={() => resolve.mutate(query.id)}>
-      Resolve
-    </Button>
+    <>
+      <Button type="primary" size="small" icon={<CheckOutlined />} onClick={() => setOpen(true)}>
+        Resolve
+      </Button>
+      <Modal title="Resolve query" open={open} onCancel={() => setOpen(false)} okText="Resolve" onOk={() => form.submit()} confirmLoading={resolve.isPending} destroyOnHidden>
+        <p className="font-medium text-text">{query.subject}</p>
+        <p className="text-text-dim">A reply is shown to the customer in their app and texted to them{query.phoneNumber ? "" : " (they have no phone number on file)"}.</p>
+        <Form form={form} layout="vertical" onFinish={submit}>
+          <Form.Item name="reply" label="Reply (optional)">
+            <Input.TextArea rows={4} maxLength={2000} showCount placeholder="What we did, or what they should do next" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
   );
 }
 
@@ -31,6 +50,17 @@ const COLUMNS: TableProps<SupportQuery>["columns"] = [
       <>
         <span className="block font-medium text-text">{subject}</span>
         <span className="block max-w-[520px] whitespace-pre-line text-sm text-text-dim">{query.message}</span>
+        {query.reply && <span className="mt-1 block max-w-[520px] whitespace-pre-line text-sm text-primary-text">Reply: {query.reply}</span>}
+      </>
+    ),
+  },
+  {
+    title: "From",
+    key: "from",
+    render: (_, query) => (
+      <>
+        <span className="block font-medium text-text">{query.name}</span>
+        <span className="block text-sm text-text-dim">{query.phoneNumber || query.email || "No contact"}</span>
       </>
     ),
   },
@@ -56,7 +86,7 @@ export default function QueriesPage() {
         homeHref="/"
         breadcrumb={[{ title: "Support" }, { title: "Queries" }]}
         title="Support Queries"
-        subtitle="Questions sent through the contact form, oldest first to answer."
+        subtitle="Requests from signed-in customers and the contact form. Resolve one with a reply and the customer is told."
       />
 
       <Tabs

@@ -1,24 +1,16 @@
-import type { CSSProperties } from "react";
-import { QRCodeSVG } from "qrcode.react";
-import { STICKER_DESIGN_STYLES, type StickerDesignId } from "@/constants/sticker-designs";
+import { STICKER_DESIGN_NAMES, type StickerDesignId } from "@/constants/sticker-designs";
+import { StickerFace } from "./sticker-face";
 import type { OrderPrintout, PrintableSticker } from "@/services/admin.service";
 
 const PLAN_LABEL: Record<PrintableSticker["plan"], string> = { SIMPLE: "Simple", PRO: "Pro", PREMIUM: "Premium" };
 
 const orderReference = (orderId: string) => `#${orderId.slice(0, 8).toUpperCase()}`;
 
-/** One sticker as it is cut out: brand, the QR (high error correction, survives scuffs), the code and a hint. */
+/** One sticker as it is cut out: the premium face in the customer's chosen design, on a dashed cut line. */
 function StickerTile({ sticker, design }: { sticker: PrintableSticker; design: StickerDesignId }) {
-  const { face, text, border } = STICKER_DESIGN_STYLES[design];
-  const style = { "--sticker-face": face, "--sticker-text": text, "--sticker-border": border } as CSSProperties;
   return (
-    <figure className="sticker-tile" style={style} aria-label={`Sticker ${sticker.code}`}>
-      <figcaption className="sticker-brand">PakLink</figcaption>
-      <span className="sticker-qr-panel">
-        <QRCodeSVG value={sticker.scanUrl} level="H" size={144} marginSize={0} fgColor="#000000" bgColor="#FFFFFF" className="sticker-qr" />
-      </span>
-      <p className="sticker-hint">Scan to contact the owner</p>
-      <p className="sticker-code">{sticker.code}</p>
+    <figure className="sticker-tile" aria-label={`Sticker ${sticker.code}`}>
+      <StickerFace design={design} qrValue={sticker.scanUrl} code={sticker.code} />
     </figure>
   );
 }
@@ -44,7 +36,7 @@ function PackingSlip({ order }: Pick<OrderPrintout, "order">) {
         <div>
           <dt>Items</dt>
           <dd>
-            {order.quantity} × {PLAN_LABEL[order.plan]} sticker{order.quantity === 1 ? "" : "s"}, {STICKER_DESIGN_STYLES[order.design].name} design
+            {order.quantity} × {PLAN_LABEL[order.plan]} sticker{order.quantity === 1 ? "" : "s"}, {STICKER_DESIGN_NAMES[order.design]} design
           </dd>
         </div>
         <div>

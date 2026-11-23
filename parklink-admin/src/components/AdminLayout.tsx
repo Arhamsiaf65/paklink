@@ -7,6 +7,7 @@ import {
   CalendarOutlined,
   CustomerServiceOutlined,
   DashboardOutlined,
+  FilePdfOutlined,
   ShoppingOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
@@ -24,6 +25,7 @@ const NAV_SECTIONS: NavSection[] = [
       { href: "/users", label: "Users & Staff", icon: <TeamOutlined /> },
       { href: "/orders", label: "Sticker Orders", icon: <ShoppingOutlined /> },
       { href: "/events", label: "Events", icon: <CalendarOutlined /> },
+      { href: "/reports", label: "Reports", icon: <FilePdfOutlined /> },
     ],
   },
   { title: "Support", items: [{ href: "/queries", label: "Support Queries", icon: <CustomerServiceOutlined /> }] },

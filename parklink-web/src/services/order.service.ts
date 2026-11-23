@@ -1,7 +1,7 @@
 import { api } from "@/lib/api";
 import type { StickerDesignId } from "@/constants/sticker-designs";
 
-export type OrderStatus = "PENDING" | "PAID" | "PROCESSING" | "COMPLETED";
+export type OrderStatus = "PENDING" | "PAID" | "PROCESSING" | "COMPLETED" | "CANCELLED";
 /** Where the parcel is: printed by PakLink, with a courier, at the door. */
 export type OrderFulfilment = "NEW" | "PRINTED" | "DISPATCHED" | "DELIVERED";
 
@@ -45,4 +45,9 @@ export async function createOrder(order: NewOrder): Promise<{ orderId: string; c
 /** After Stripe reports success; the backend re-checks the PaymentIntent before issuing stickers. */
 export const confirmOrderPayment = async (orderId: string): Promise<void> => {
   await api.post(`/orders/${orderId}/confirm`);
+};
+
+/** Withdraws an order that is unpaid and not printed yet. */
+export const cancelOrder = async (orderId: string): Promise<void> => {
+  await api.post(`/orders/${orderId}/cancel`);
 };

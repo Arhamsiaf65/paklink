@@ -17,7 +17,7 @@ import { FAMILY_BUNDLE, STICKER_PLANS } from "@/constants/pricing";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatRupees } from "@/lib/currency";
 import { notify } from "@/lib/notify";
-import { createOrder, type NewOrder } from "@/services/order.service";
+import { createOrder, orderReference, type NewOrder } from "@/services/order.service";
 import { darkPalette, lightPalette } from "@/theme/palette";
 
 // Without a publishable key card payments are unavailable; Cash on Delivery still works.
@@ -61,6 +61,7 @@ function CheckoutPageContent() {
   const purchase = describePurchase(plan);
 
   const [step, setStep] = useState<CheckoutStep>(0);
+  const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
   const [payment, setPayment] = useState<{ orderId: string; clientSecret: string } | null>(null);
 
   const placeOrder = useMutation({
@@ -70,6 +71,7 @@ function CheckoutPageContent() {
         setPayment({ orderId, clientSecret });
         setStep(1);
       } else {
+        setPlacedOrderId(orderId);
         setStep(2);
       }
     },
@@ -113,9 +115,9 @@ function CheckoutPageContent() {
         <Card className="mx-auto max-w-2xl">
           <Result
             status="success"
-            title={<h2>Order Placed Successfully!</h2>}
+            title={<h2>Order placed{placedOrderId ? ` ${orderReference(placedOrderId)}` : ""}!</h2>}
             subTitle="Your cash on delivery order is recorded. We'll print your stickers, dispatch them to the address you gave and share the tracking details here; please pay the rider on delivery."
-            extra={<LinkButton href="/dashboard/orders" type="primary">View my orders</LinkButton>}
+            extra={<LinkButton href="/dashboard/orders" type="primary">Track my order</LinkButton>}
           />
         </Card>
       ) : (

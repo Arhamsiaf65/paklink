@@ -52,7 +52,8 @@ const getQueries = async (req: Request, res: Response) => {
 const resolveQuery = async (req: Request, res: Response) => {
     try {
         const queryId = req.params.id as string;
-        const query = await adminService.resolveQuery(queryId);
+        const reply = typeof req.body?.reply === "string" ? req.body.reply.trim().slice(0, 2000) : undefined;
+        const query = await adminService.resolveQuery(queryId, reply || undefined);
         res.json(query);
     } catch (error: any) {
         res.status(500).json({ error: "Failed to resolve query" });
@@ -62,6 +63,20 @@ const resolveQuery = async (req: Request, res: Response) => {
 const confirmCashOrder = async (req: Request, res: Response) => {
     const order = await orderService.confirmCashOnDeliveryOrder(req.params.id as string);
     res.json({ message: "Cash payment confirmed, stickers generated.", order });
+};
+
+const bulkOrdersSchema = z.object({ orderIds: z.array(z.string().uuid()).min(1).max(50) });
+
+const getBulkOrderStickers = async (req: Request, res: Response) => {
+    const parsed = bulkOrdersSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError("Choose between 1 and 50 orders", 400);
+    res.json(await adminService.getBulkOrderStickers(parsed.data.orderIds));
+};
+
+const markOrdersPrinted = async (req: Request, res: Response) => {
+    const parsed = bulkOrdersSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError("Choose between 1 and 50 orders", 400);
+    res.json(await fulfilmentService.markManyPrinted(parsed.data.orderIds));
 };
 
 const dispatchSchema = z.object({
@@ -84,6 +99,8 @@ const markOrderDelivered = async (req: Request, res: Response) => {
 };
 
 export default {
+    getBulkOrderStickers,
+    markOrdersPrinted,
     markOrderPrinted,
     dispatchOrder,
     markOrderDelivered,

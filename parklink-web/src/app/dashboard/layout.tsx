@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import {
   CalendarOutlined,
   CarOutlined,
+  CustomerServiceOutlined,
   DashboardOutlined,
   GlobalOutlined,
   HistoryOutlined,
@@ -47,7 +48,13 @@ const NAV_SECTIONS: NavSection[] = [
       { href: "/pricing", label: "Buy stickers", icon: <ShoppingCartOutlined /> },
     ],
   },
-  { title: "Account", items: [{ href: "/dashboard/profile", label: "Profile", icon: <UserOutlined /> }] },
+  {
+    title: "Account",
+    items: [
+      { href: "/dashboard/profile", label: "Profile", icon: <UserOutlined /> },
+      { href: "/dashboard/support", label: "Support", icon: <CustomerServiceOutlined /> },
+    ],
+  },
   { title: "Website", items: [{ href: "/", label: "Visit website", icon: <GlobalOutlined /> }] },
 ];
 

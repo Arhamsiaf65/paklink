@@ -16,7 +16,7 @@ export async function issueStickers(
   playwright: PlaywrightWorkerArgs["playwright"],
   request: APIRequestContext,
   token: string,
-  { plan = "SIMPLE", quantity = 1 }: { plan?: "SIMPLE" | "PRO" | "PREMIUM"; quantity?: number } = {},
+  { plan = "PRO", quantity = 1 }: { plan?: "SIMPLE" | "PRO" | "PREMIUM"; quantity?: number } = {},
 ): Promise<IssuedSticker[]> {
   const created = await request.post("/api/orders", {
     headers: bearer(token),
@@ -28,6 +28,11 @@ export async function issueStickers(
   await asPlatformAdmin(playwright, async (adminApi, headers) => {
     const confirmed = await adminApi.patch(`/api/admin/orders/${orderId}/confirm-cash`, { headers });
     expect(confirmed.status(), await confirmed.text()).toBe(200);
+    // Stickers can only be activated once the parcel has arrived: print, dispatch and deliver it as the admin would.
+    for (const [step, data] of [["printed", undefined], ["dispatch", { courier: "TCS", trackingNumber: "100200300" }], ["delivered", undefined]] as const) {
+      const moved = await adminApi.post(`/api/admin/orders/${orderId}/${step}`, { headers, data });
+      expect(moved.status(), await moved.text()).toBe(200);
+    }
   });
 
   const stickers = await request.get("/api/stickers", { headers: bearer(token) });

@@ -81,11 +81,14 @@ const getAssetPublicDetails = async (identifier: string) => {
         throw new AppError("Asset not found", 404);
     }
 
+    // Calls are part of the Pro and Premium plans: a vehicle that only has a Simple sticker offers none.
+    const hasCallingSticker = (await prisma.sticker.count({ where: { assetId: asset.id, status: "ACTIVE", plan: { not: "SIMPLE" } } })) > 0;
+
     return {
         id: asset.id,
         type: asset.type,
         registrationNumber: asset.vehicle?.registrationNumber || null,
-        allowCalls: asset.allowCalls,
+        allowCalls: asset.allowCalls && hasCallingSticker,
         allowMessages: asset.allowMessages,
         allowEmergencyAlerts: asset.allowEmergencyAlerts,
     };

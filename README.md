@@ -23,7 +23,7 @@ Optional: `SMS_DRIVER=console` logs OTPs instead of sending real SMS while devel
 
 ## Payments
 
-All prices are in Pakistani rupees and charged through Stripe in PKR. They live in one place, `be/src/config/pricing.ts`: stickers Rs 500 (Simple), Rs 1,200 (Pro), Rs 2,500 (Premium), and the Family pack of 4 Pro stickers for Rs 4,000; events cost Rs 14,000 + Rs 1,400 per hour + Rs 140 per vehicle of capacity. The public pricing page shows the sticker prices too, so keep the two in step.
+All prices are in Pakistani rupees and charged through Stripe in PKR. They live in one place, `be/src/config/pricing.ts`: stickers Rs 500 (Simple), Rs 1,200 (Pro), Rs 2,500 (Premium), and the Family pack of 4 Pro stickers for Rs 4,000; events cost Rs 500 + Rs 50 per hour + Rs 5 per vehicle of capacity. The public pricing page shows the sticker prices too, so keep the two in step.
 
 Card payments are confirmed two ways, and both verify the payment with Stripe before anything is marked paid:
 

@@ -10,6 +10,8 @@ export interface Sticker {
   purchasedAt: string;
   activatedAt: string | null;
   assetId: string | null;
+  /** The order that brought this sticker, with where its parcel is; null for stickers from before orders were linked. */
+  order?: { id: string; status: string; fulfilment: "NEW" | "PRINTED" | "DISPATCHED" | "DELIVERED"; courier: string | null; trackingNumber: string | null } | null;
   asset: {
     name: string;
     type: string;

@@ -1,6 +1,9 @@
 import { prisma } from "../../lib/prisma.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { webAppLink } from "../../config/urls.js";
 import { AppError } from "../../utils/AppError.js";
+import pushService from "../push/push.service.js";
+import { smsWorker } from "../sms/sms.service.js";
 import { addDays, startOfPakistanDay } from "../../config/locale.js";
 import { countOpenIncidents, getActivityFeed, getDailyActivity, getLiveEventCounts, getPlatformSnapshot } from "./admin.activity.js";
 
@@ -13,7 +16,7 @@ const getStats = async () => {
     // Revenue is money received: pending orders (unpaid cards, uncollected cash) do not count.
     const paidOrders = await prisma.order.aggregate({
         _sum: { totalAmount: true },
-        where: { status: { not: "PENDING" } },
+        where: { status: { in: ["PAID", "PROCESSING", "COMPLETED"] } },
     });
     const revenue = paidOrders._sum.totalAmount ?? 0;
 
@@ -129,27 +132,44 @@ const getOrders = async () => {
     });
 };
 
+const ORDER_PRINT_INCLUDE = {
+    user: { select: { displayName: true, phoneNumber: true } },
+    stickers: { select: { id: true, code: true, plan: true }, orderBy: { code: "asc" as const } },
+} as const;
+
+/** One order as the print sheet needs it: its details plus each sticker with the link its QR must carry. */
+const toPrintout = ({ stickers, ...summary }: Prisma.OrderGetPayload<{ include: typeof ORDER_PRINT_INCLUDE }>) => ({
+    order: summary,
+    stickers: stickers.map((sticker) => ({ ...sticker, scanUrl: webAppLink(`/scan/${sticker.code}`) })),
+});
+
 /**
  * The stickers an order issued, with the link each QR code must carry, for printing and posting.
  * The link is built from WEB_APP_URL (never from the admin's own origin) so a printed code
  * always opens the public site.
  */
 const getOrderStickers = async (orderId: string) => {
-    const order = await prisma.order.findUnique({
-        where: { id: orderId },
-        include: {
-            user: { select: { displayName: true, phoneNumber: true } },
-            stickers: { select: { id: true, code: true, plan: true }, orderBy: { code: "asc" } },
-        },
-    });
+    const order = await prisma.order.findUnique({ where: { id: orderId }, include: ORDER_PRINT_INCLUDE });
     if (!order) {
         throw new AppError("Order not found", 404);
     }
-    const { stickers, ...summary } = order;
-    return {
-        order: summary,
-        stickers: stickers.map((sticker) => ({ ...sticker, scanUrl: webAppLink(`/scan/${sticker.code}`) })),
-    };
+    return toPrintout(order);
+};
+
+const MAX_BULK_ORDERS = 50;
+
+/** Several orders at once for one combined print run, in the order requested. Unknown ids are an error, not silently skipped. */
+const getBulkOrderStickers = async (orderIds: string[]) => {
+    const ids = [...new Set(orderIds)];
+    if (ids.length === 0 || ids.length > MAX_BULK_ORDERS) {
+        throw new AppError(`Choose between 1 and ${MAX_BULK_ORDERS} orders`, 400);
+    }
+    const orders = await prisma.order.findMany({ where: { id: { in: ids } }, include: ORDER_PRINT_INCLUDE });
+    if (orders.length !== ids.length) {
+        throw new AppError("One or more orders were not found", 404);
+    }
+    const byId = new Map(orders.map((order) => [order.id, order]));
+    return { orders: ids.map((id) => toPrintout(byId.get(id)!)) };
 };
 
 const getQueries = async () => {
@@ -158,15 +178,26 @@ const getQueries = async () => {
     });
 };
 
-const resolveQuery = async (queryId: string) => {
-    return prisma.supportQuery.update({
+/** Closes a query, optionally with a written answer; a signed-in user is told and reads the answer in the app. */
+const resolveQuery = async (queryId: string, reply?: string) => {
+    const query = await prisma.supportQuery.update({
         where: { id: queryId },
-        data: { status: "RESOLVED" }
+        data: { status: "RESOLVED", ...(reply ? { reply, repliedAt: new Date() } : {}) },
     });
+    if (query.userId) {
+        pushService
+            .sendPushToUser(query.userId, { title: "PakLink Support replied", body: reply ? reply.slice(0, 120) : `Your request "${query.subject}" was resolved.`, url: "/dashboard/support", tag: "support-reply" })
+            .catch((error) => console.error("[support] could not push the reply", error));
+        if (query.phoneNumber && reply) {
+            smsWorker.enqueue({ phoneNumber: query.phoneNumber, message: `PakLink Support replied to "${query.subject}": ${reply.slice(0, 300)}` });
+        }
+    }
+    return query;
 };
 
 export default {
     getOrderStickers,
+    getBulkOrderStickers,
     getStats,
     getOverview,
     getUsers,

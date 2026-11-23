@@ -15,7 +15,7 @@ export type OrderFulfilment = "NEW" | "PRINTED" | "DISPATCHED" | "DELIVERED";
 export interface PlatformOrder {
   id: string;
   totalAmount: number;
-  status: "PENDING" | "PAID" | "PROCESSING" | "COMPLETED";
+  status: "PENDING" | "PAID" | "PROCESSING" | "COMPLETED" | "CANCELLED";
   paymentMethod: "STRIPE" | "COD";
   quantity: number;
   deliveryAddress: string | null;
@@ -32,9 +32,13 @@ export interface PlatformOrder {
 
 export interface SupportQuery {
   id: string;
+  name: string;
+  email: string;
+  phoneNumber: string | null;
   subject: string;
   message: string;
   status: "OPEN" | "RESOLVED";
+  reply: string | null;
   createdAt: string;
 }
 
@@ -87,6 +91,14 @@ export interface OrderPrintout {
 /** The stickers an order issued, ready to print and post. Empty until the order is paid. */
 export const fetchOrderStickers = async (orderId: string): Promise<OrderPrintout> => (await api.get(`/admin/orders/${orderId}/stickers`)).data;
 
+/** Several orders for one combined print run. */
+export const fetchBulkOrderStickers = async (orderIds: string[]): Promise<{ orders: OrderPrintout[] }> =>
+  (await api.post("/admin/orders/stickers", { orderIds })).data;
+
+/** After a bulk print run: marks the selected orders printed; unpaid, cancelled and already-printed ones are skipped. */
+export const markOrdersPrinted = async (orderIds: string[]): Promise<{ printed: number; skipped: number }> =>
+  (await api.post("/admin/orders/printed", { orderIds })).data;
+
 export interface DispatchDetails {
   courier: string;
   trackingNumber: string;
@@ -108,8 +120,9 @@ export const markOrderDelivered = async (orderId: string): Promise<void> => {
 
 export const fetchQueries = async (): Promise<SupportQuery[]> => (await api.get("/admin/queries")).data;
 
-export const resolveQuery = async (queryId: string): Promise<void> => {
-  await api.patch(`/admin/queries/${queryId}/resolve`);
+/** Closes a query; the reply, if any, is shown to the user in their app and texted to them. */
+export const resolveQuery = async ({ queryId, reply }: { queryId: string; reply?: string }): Promise<void> => {
+  await api.patch(`/admin/queries/${queryId}/resolve`, { reply });
 };
 
 export const fetchEvents = async (): Promise<PlatformEvent[]> => (await api.get("/admin/events/core/all")).data.data.events;
@@ -118,3 +131,21 @@ export const fetchEvents = async (): Promise<PlatformEvent[]> => (await api.get(
 export const approveEvent = async (eventId: string): Promise<void> => {
   await api.patch(`/admin/events/core/approve/${eventId}`);
 };
+
+export type ReportType = "summary" | "orders" | "fulfilment" | "users" | "events" | "support";
+
+/** Downloads a report as a PDF; `from` and `to` are calendar days (YYYY-MM-DD) and either may be left out. */
+export async function downloadReport(type: ReportType, period: { from?: string; to?: string }): Promise<void> {
+  const response = await api.get(`/admin/reports/${type}`, { params: period, responseType: "blob" });
+  const disposition: string = response.headers["content-disposition"] ?? "";
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `paklink-${type}.pdf`;
+
+  const url = URL.createObjectURL(response.data as Blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
