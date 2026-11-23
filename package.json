@@ -1,8 +1,6 @@
-
 {
   "name": "parklink",
   "private": true,
-  "packageManager": "pnpm@11.25.0",
   "description": "ParkLink FYP: one-command local stack (Docker + backend + web + admin) and end-to-end tests.",
   "type": "module",
   "engines": {
