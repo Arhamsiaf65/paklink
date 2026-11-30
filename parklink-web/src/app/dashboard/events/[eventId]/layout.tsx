@@ -1,13 +1,11 @@
 import type { ReactNode } from "react";
-import { CopilotPanel } from "@/components/ai/copilot-panel";
+import { EventAccessGuard } from "@/components/events/event-access-guard";
 
-/** Every page of one event shares the Copilot: the floating assistant is one tap away wherever the organiser is. */
+/**
+ * Every page of one event goes through the access guard: organisers get every screen and the Copilot, gate and
+ * security staff only the screens of their role.
+ */
 export default async function EventLayout({ children, params }: { children: ReactNode; params: Promise<{ eventId: string }> }) {
   const { eventId } = await params;
-  return (
-    <>
-      {children}
-      <CopilotPanel eventId={eventId} />
-    </>
-  );
+  return <EventAccessGuard eventId={eventId}>{children}</EventAccessGuard>;
 }

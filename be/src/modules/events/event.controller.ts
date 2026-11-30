@@ -11,6 +11,7 @@ import { calculateEventPrice } from './event.pricing.js';
 import { resolveEventStatus } from './event.lifecycle.js';
 import { generateUniqueUserName } from '../auth/username.js';
 import { pakistaniMobileSchema } from '../../utils/phone.js';
+import { strongPasswordSchema } from '../../utils/password-policy.js';
 import { buildSlots, countSlots, parkingLayoutSchema } from './parking.layout.js';
 
 // Staff sign in through the normal user login, so the phone must pass the same format check.
@@ -18,7 +19,8 @@ const createEventStaffSchema = z.object({
     name: z.string().trim().min(2, 'Name must be at least 2 characters'),
     phoneNumber: pakistaniMobileSchema,
     role: z.enum(['GATEKEEPER', 'SECURITY', 'ORGANIZER']),
-    password: z.string().min(6, 'Temporary password must be at least 6 characters'),
+    // Staff accounts follow the same password policy as everyone else.
+    password: strongPasswordSchema,
 });
 
 // Unknown fields (e.g. client-supplied redirect URLs or organizationId) are stripped.

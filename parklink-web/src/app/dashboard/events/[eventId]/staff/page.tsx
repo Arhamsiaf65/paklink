@@ -6,6 +6,7 @@ import { Avatar, Button, Card, Empty, Form, Input, Modal, Select, Tag, type Tabl
 import { SafetyOutlined, ScanOutlined, SettingOutlined, UserAddOutlined } from "@ant-design/icons";
 import type { ReactNode } from "react";
 import { EventPageHeader } from "@/components/events/event-page-header";
+import { NewPasswordField } from "@/components/auth/new-password-field";
 import { AppTable } from "@/components/ui/app-table";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { useCreateEventStaff, useEventStaff } from "@/hooks/use-event-staff";
@@ -21,7 +22,6 @@ const ROLES: Record<StaffRole, { label: string; color: string; icon: ReactNode }
   ORGANIZER: { label: "Organiser", color: "green", icon: <SettingOutlined /> },
 };
 
-const MIN_TEMPORARY_PASSWORD_LENGTH = 6;
 
 const COLUMNS: TableProps<EventStaffMember>["columns"] = [
   {
@@ -81,7 +81,7 @@ function AddStaffModal({ eventId, open, onClose }: { eventId: string; open: bool
       ]}
     >
       <p className="mt-2 mb-5 text-text-dim">
-        Staff sign in to PakLink with this phone number and password, and only see the gate scanner or incidents.
+        Staff sign in to PakLink with this phone number and password, and see only the screens of their role: the gate for a gatekeeper, exit and incidents for security.
       </p>
       <Form form={form} id="add-staff" name="add-staff" layout="vertical" initialValues={{ role: "GATEKEEPER" }} onFinish={submit}>
         <Form.Item name="name" label="Full name" rules={[{ required: true, whitespace: true, message: "Enter their name." }]}>
@@ -100,22 +100,12 @@ function AddStaffModal({ eventId, open, onClose }: { eventId: string; open: bool
         <Form.Item name="role" label="Role" rules={[{ required: true, message: "Choose a role." }]}>
           <Select
             options={[
-              { value: "GATEKEEPER", label: "Gatekeeper (scanner access)" },
-              { value: "SECURITY", label: "Security (incident access)" },
+              { value: "GATEKEEPER", label: "Gatekeeper (admit cars and mark exits)" },
+              { value: "SECURITY", label: "Security (exit and incidents)" },
             ]}
           />
         </Form.Item>
-        <Form.Item
-          name="password"
-          label="Temporary password"
-          rules={[
-            { required: true, message: "Set a temporary password." },
-            { min: MIN_TEMPORARY_PASSWORD_LENGTH, message: `Use at least ${MIN_TEMPORARY_PASSWORD_LENGTH} characters.` },
-          ]}
-          className="!mb-0"
-        >
-          <Input.Password placeholder="Share this with the staff member" autoComplete="new-password" />
-        </Form.Item>
+        <NewPasswordField name="password" label="Temporary password" requiredMessage="Set a temporary password." placeholder="Share this with the staff member" />
       </Form>
     </Modal>
   );

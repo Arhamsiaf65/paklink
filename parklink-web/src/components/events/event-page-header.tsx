@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useMemo } from "react";
 import { usePathname } from "next/navigation";
 import { Menu } from "antd";
 import {
@@ -10,23 +11,27 @@ import {
   DashboardOutlined,
   LoginOutlined,
   AppstoreOutlined,
+  LogoutOutlined,
   SettingOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/shell";
 import { StatusTag } from "@/components/ui/status-tag";
+import { useEventAccess } from "@/hooks/use-event-access";
 import { useEventDashboard } from "@/hooks/use-event-dashboard";
+import { allowedSections, eventBasePath, sectionOfPath, type EventSectionKey } from "@/lib/event-sections";
 
-const SECTIONS = [
-  { path: "", label: "Overview", icon: <DashboardOutlined /> },
-  { path: "/vehicles", label: "Vehicles", icon: <CarOutlined /> },
-  { path: "/gate", label: "Gate", icon: <LoginOutlined /> },
-  { path: "/parking", label: "Parking", icon: <AppstoreOutlined /> },
-  { path: "/incidents", label: "Incidents", icon: <AlertOutlined /> },
-  { path: "/staff", label: "Staff", icon: <TeamOutlined /> },
-  { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
-] as const;
+const SECTION_ICONS: Record<EventSectionKey, ReactNode> = {
+  overview: <DashboardOutlined />,
+  vehicles: <CarOutlined />,
+  gate: <LoginOutlined />,
+  exit: <LogoutOutlined />,
+  parking: <AppstoreOutlined />,
+  incidents: <AlertOutlined />,
+  staff: <TeamOutlined />,
+  settings: <SettingOutlined />,
+};
 
 interface EventPageHeaderProps {
   eventId: string;
@@ -37,23 +42,30 @@ interface EventPageHeaderProps {
 }
 
 /**
- * Breadcrumb, title and the section menu shared by every page of one event, so organisers
- * can move between overview, vehicles, gate, incidents, staff and settings in one click.
+ * Breadcrumb, title and the section menu shared by every page of one event. The menu lists only the screens the
+ * person's role allows: organisers see everything, a gatekeeper the gate, a security guard exit and incidents.
  */
 export function EventPageHeader({ eventId, title, subtitle, actions }: EventPageHeaderProps) {
   const pathname = usePathname();
   const { data } = useEventDashboard(eventId);
-  const basePath = `/dashboard/events/${eventId}`;
+  const { data: access } = useEventAccess(eventId);
+  const basePath = eventBasePath(eventId);
   const event = data?.event;
-  const section = SECTIONS.find(({ path }) => path !== "" && pathname.startsWith(`${basePath}${path}`)) ?? SECTIONS[0];
+  const section = sectionOfPath(eventId, pathname) ?? { key: "overview", path: "", label: "Overview" };
+  // Until the role is known the menu stays empty rather than flashing screens the person cannot open.
+  const sections = useMemo(
+    () => (access ? allowedSections(access).map(({ key, path, label }) => ({ key, path, label, icon: SECTION_ICONS[key] })) : []),
+    [access],
+  );
+  const showsOverview = sections.some(({ key }) => key === "overview");
 
   return (
     <>
       <PageHeader
         breadcrumb={[
           { title: "Events" },
-          { title: "My events", href: "/dashboard/events" },
-          ...(event ? [{ title: event.name, href: section.path ? basePath : undefined }] : []),
+          { title: showsOverview ? "My events" : "My duties", href: showsOverview ? "/dashboard/events" : "/dashboard/duties" },
+          ...(event ? [{ title: event.name, href: section.path && showsOverview ? basePath : undefined }] : []),
           ...(section.path ? [{ title: section.label }] : []),
         ]}
         title={
@@ -67,9 +79,10 @@ export function EventPageHeader({ eventId, title, subtitle, actions }: EventPage
         className="!mb-4"
       />
       {/* Phones: a swipeable row of pills (like app tabs) instead of a menu that folds into "...". */}
+      {sections.length > 1 && (
       <nav aria-label="Event sections" className="mb-4 lg:hidden">
         <ul className="scroll-chips -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {SECTIONS.map(({ path, label, icon }) => (
+          {sections.map(({ path, label, icon }) => (
             <li key={path} className="shrink-0">
               <Link
                 href={`${basePath}${path}`}
@@ -86,18 +99,21 @@ export function EventPageHeader({ eventId, title, subtitle, actions }: EventPage
           ))}
         </ul>
       </nav>
+      )}
+      {sections.length > 1 && (
       <nav aria-label="Event sections" className="mb-6 hidden lg:block">
         <Menu
           mode="horizontal"
           selectedKeys={[section.path]}
           className="!bg-transparent !border-line"
-          items={SECTIONS.map(({ path, label, icon }) => ({
+          items={sections.map(({ path, label, icon }) => ({
             key: path,
             icon,
             label: <Link href={`${basePath}${path}`}>{label}</Link>,
           }))}
         />
       </nav>
+      )}
     </>
   );
 }

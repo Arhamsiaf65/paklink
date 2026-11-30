@@ -8,42 +8,62 @@ import type { StaffRole } from '../../generated/prisma/client.js';
  * What a caller wants to do with an event.
  *  - view:      read the event dashboard
  *  - manage:    staff and other organizer-only administration
- *  - gate:      vehicle registration and gate check-in
+ *  - gate:      admit cars at the gate (entry, codes, space assignment) and mark them out
+ *  - exit:      find a car that is inside and mark it out; no admitting
  *  - incidents: read the incident feed (contains participant phone numbers)
  */
-export type EventCapability = 'view' | 'manage' | 'gate' | 'incidents';
+export type EventCapability = 'view' | 'manage' | 'gate' | 'exit' | 'incidents';
+
+/** Who the caller is at this event: a member of the organising organisation, or one of its staff roles. */
+export type EventAccessRole = 'OWNER' | StaffRole;
+
+export interface EventAccess {
+    role: EventAccessRole;
+    capabilities: EventCapability[];
+}
+
+const ALL_CAPABILITIES: readonly EventCapability[] = ['view', 'manage', 'gate', 'exit', 'incidents'];
 
 // Members of the event's organization may do everything; event staff get only what their role needs.
-const STAFF_CAPABILITIES: Record<StaffRole, ReadonlySet<EventCapability>> = {
-    ORGANIZER: new Set<EventCapability>(['view', 'gate', 'incidents']),
-    GATEKEEPER: new Set<EventCapability>(['view', 'gate']),
-    SECURITY: new Set<EventCapability>(['view', 'incidents']),
+const STAFF_CAPABILITIES: Record<StaffRole, readonly EventCapability[]> = {
+    ORGANIZER: ['view', 'gate', 'exit', 'incidents'],
+    GATEKEEPER: ['view', 'gate', 'exit'],
+    // A security guard watches the car park: finds cars, lets them out and handles reports, but never admits a car.
+    SECURITY: ['view', 'exit', 'incidents'],
 };
 
-export const canAccessEvent = async (userId: string, eventId: string, capability: EventCapability) => {
-    const event = await prisma.event.findUnique({
-        where: { id: eventId },
-        select: { organizationId: true },
-    });
-    if (!event) {
-        throw new AppError('Event not found', 404);
-    }
+/** Pure: everything a set of staff roles may do (a person can hold more than one role at an event). */
+export const capabilitiesOfRoles = (roles: readonly StaffRole[]): EventCapability[] =>
+    ALL_CAPABILITIES.filter((capability) => roles.some((role) => STAFF_CAPABILITIES[role].includes(capability)));
+
+/** Pure: the role shown for several staff roles at one event, the broadest first. */
+const primaryRole = (roles: readonly StaffRole[]): StaffRole | null =>
+    (['ORGANIZER', 'GATEKEEPER', 'SECURITY'] as const).find((role) => roles.includes(role)) ?? null;
+
+/** What the user may do at this event, or null when they have no connection to it at all. */
+export const resolveEventAccess = async (userId: string, eventId: string): Promise<EventAccess | null> => {
+    const event = await prisma.event.findUnique({ where: { id: eventId }, select: { organizationId: true } });
+    if (!event) throw new AppError('Event not found', 404);
 
     const membership = await prisma.organizationMember.findUnique({
         where: { organizationId_userId: { organizationId: event.organizationId, userId } },
         select: { role: true },
     });
-    if (membership) return true;
+    if (membership) return { role: 'OWNER', capabilities: [...ALL_CAPABILITIES] };
 
-    const staffAssignments = await prisma.eventStaff.findMany({
-        where: { eventId, userId },
-        select: { role: true },
-    });
-    return staffAssignments.some(({ role }) => STAFF_CAPABILITIES[role].has(capability));
+    const roles = (await prisma.eventStaff.findMany({ where: { eventId, userId }, select: { role: true } })).map(({ role }) => role);
+    const role = primaryRole(roles);
+    return role ? { role, capabilities: capabilitiesOfRoles(roles) } : null;
 };
 
-/** Route guard for `/:eventId/...` endpoints. Must run after `requireAuth`. */
-export const requireEventAccess = (capability: EventCapability) =>
+export const canAccessEvent = async (userId: string, eventId: string, capability: EventCapability) =>
+    (await resolveEventAccess(userId, eventId))?.capabilities.includes(capability) ?? false;
+
+/**
+ * Route guard for `/:eventId/...` endpoints: the caller needs at least one of the listed capabilities.
+ * Must run after `requireAuth`.
+ */
+export const requireEventAccess = (...anyOf: [EventCapability, ...EventCapability[]]) =>
     catchAsync(async (req: Request, _res: Response, next: NextFunction) => {
         const userId = req.user?.userId;
         if (!userId) {
@@ -55,7 +75,8 @@ export const requireEventAccess = (capability: EventCapability) =>
             throw new AppError('Event ID is required', 400);
         }
 
-        if (!(await canAccessEvent(userId, eventId, capability))) {
+        const access = await resolveEventAccess(userId, eventId);
+        if (!access || !anyOf.some((capability) => access.capabilities.includes(capability))) {
             throw new AppError('You do not have access to this event', 403);
         }
         next();

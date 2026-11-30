@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Card, Skeleton } from "antd";
 import {
   CalendarOutlined,
+  ScheduleOutlined,
   CarOutlined,
   CustomerServiceOutlined,
   DashboardOutlined,
@@ -19,6 +22,8 @@ import { ScanButton } from "@/components/scan/scan-button";
 import { NotificationBell, type NotificationItem } from "@/components/shell/notification-bell";
 import { useAuthStore } from "@/store/use-auth-store";
 import { useLogout } from "@/hooks/use-logout";
+import { useMyDuties } from "@/hooks/use-event-access";
+import { isStaffPath } from "@/lib/event-sections";
 import {
   useClearAllNotifications,
   useClearNotification,
@@ -58,8 +63,28 @@ const NAV_SECTIONS: NavSection[] = [
   { title: "Website", items: [{ href: "/", label: "Visit website", icon: <GlobalOutlined /> }] },
 ];
 
+const DUTIES_ITEM = { href: "/dashboard/duties", label: "My duties", icon: <ScheduleOutlined /> };
+
+/** Drivers who also work at someone's event: their full dashboard, plus their duties next to their own events. */
+const NAV_SECTIONS_WITH_DUTIES: NavSection[] = NAV_SECTIONS.map((section) =>
+  section.title === "Events" ? { ...section, items: [...section.items, DUTIES_ITEM] } : section,
+);
+
+/** Staff-only accounts (a gatekeeper or guard created by an organiser): their duties and their account, nothing else. */
+const STAFF_NAV_SECTIONS: NavSection[] = [
+  { items: [DUTIES_ITEM] },
+  {
+    title: "Account",
+    items: [
+      { href: "/dashboard/profile", label: "Profile", icon: <UserOutlined /> },
+      { href: "/dashboard/support", label: "Support", icon: <CustomerServiceOutlined /> },
+    ],
+  },
+];
+
 /** The four places a driver goes most; the rest is behind "More" on phones. */
 const MOBILE_TAB_HREFS = ["/dashboard", "/dashboard/assets", "/dashboard/events", "/dashboard/activity"];
+const STAFF_MOBILE_TAB_HREFS = ["/dashboard/duties", "/dashboard/profile"];
 
 function notificationTitle(notification: OwnerNotification): string {
   if (notification.kind === "EVENT_INCIDENT") return "An issue was reported with your vehicle";
@@ -105,16 +130,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const user = useAuthStore((state) => state.user);
   const logout = useLogout();
   const notificationBell = useDriverNotificationBell();
+  const pathname = usePathname();
+  const router = useRouter();
+  const { data: myDuties, isLoading: dutiesLoading } = useMyDuties();
+
+  const staffOnly = Boolean(myDuties?.staffOnly);
+  const dutyEventIds = useMemo(() => (myDuties?.duties ?? []).map((duty) => duty.event.id), [myDuties]);
+  const outsideStaffArea = staffOnly && !isStaffPath(pathname, dutyEventIds);
+
+  useEffect(() => {
+    // A staff-only account never sees the driver dashboard: anything outside its duties goes back to them.
+    if (outsideStaffArea) router.replace("/dashboard/duties");
+  }, [outsideStaffArea, router]);
+
+  const sections = staffOnly ? STAFF_NAV_SECTIONS : dutyEventIds.length > 0 ? NAV_SECTIONS_WITH_DUTIES : NAV_SECTIONS;
+  // Until we know whether this is a staff-only account, show neither its menu nor a driver page it may not use.
+  const waiting = dutiesLoading || outsideStaffArea;
 
   return (
     <AppShell
-      sections={NAV_SECTIONS}
+      sections={waiting ? [] : sections}
       navLabel="Dashboard sections"
       user={{ name: user?.displayName || "Member", caption: user?.userName ? `@${user.userName}` : "Member" }}
       profileHref="/dashboard/profile"
       onLogout={logout}
-      homeHref="/dashboard"
-      mobileTabHrefs={MOBILE_TAB_HREFS}
+      homeHref={staffOnly ? "/dashboard/duties" : "/dashboard"}
+      mobileTabHrefs={staffOnly ? STAFF_MOBILE_TAB_HREFS : MOBILE_TAB_HREFS}
       headerActions={
         <>
           <ScanButton />
@@ -122,7 +163,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </>
       }
     >
-      {children}
+      {waiting ? (
+        <Card>
+          <Skeleton active paragraph={{ rows: 6 }} />
+        </Card>
+      ) : (
+        children
+      )}
     </AppShell>
   );
 }
