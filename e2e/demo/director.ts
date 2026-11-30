@@ -62,20 +62,22 @@ function installOverlay() {
       #__demo_overlay { position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;
         font-family: Inter, "Segoe UI", system-ui, sans-serif; }
       #__demo_chapter { position: absolute; top: 18px; left: 18px; padding: 7px 14px; border-radius: 999px;
-        background: #FFB238; color: #3A2900; font-size: 14px; font-weight: 700; letter-spacing: .02em;
-        box-shadow: 0 6px 18px rgba(18,21,26,.25); }
+        background: #0A8379; color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .02em;
+        box-shadow: 0 6px 18px rgba(13,27,48,.25); }
       #__demo_caption { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%);
         max-width: 1040px; width: max-content; padding: 14px 24px; border-radius: 14px;
-        background: rgba(18,21,26,.9); color: #F3F4F2; font-size: 22px; line-height: 1.4; font-weight: 500;
-        text-align: center; border-left: 4px solid #FFB238; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+        background: rgba(13,27,48,.9); color: #EAF2F7; font-size: 22px; line-height: 1.4; font-weight: 500;
+        text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
       #__demo_caption:empty, #__demo_chapter:empty { display: none; }
       #__demo_cursor { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%;
-        background: rgba(255,178,56,.9); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4);
+        background: rgba(63,208,191,.9); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.4);
         transform: translate(-100px, -100px); transition: transform 40ms linear; }
       .__demo_ripple { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
-        border: 3px solid #FFB238; animation: __demo_ripple .5s ease-out forwards; }
+        border: 3px solid #3FD0BF; animation: __demo_ripple .5s ease-out forwards; }
       @keyframes __demo_ripple { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(1.4); } }
       nextjs-portal { display: none !important; }
+      /* React Query's dev-only devtools button (a palm-tree badge) sits bottom-right on every page; keep it out of the film. */
+      .tsqd-parent-container, .tsqd-open-btn-container { display: none !important; }
     </style>
     <div id="__demo_chapter"></div>
     <div id="__demo_caption"></div>
@@ -188,6 +190,12 @@ export class Director {
     await locator.click();
   }
 
+  /** Like `click`, but dispatches the click itself: for a floating button the page keeps re-laying-out around. */
+  async clickDirect(locator: Locator) {
+    await this.pointAt(locator);
+    await locator.evaluate((element) => (element as HTMLElement).click());
+  }
+
   async type(locator: Locator, text: string) {
     await this.click(locator);
     await locator.pressSequentially(text, { delay: 40 });
@@ -202,13 +210,24 @@ export class Director {
     await locator.page().waitForTimeout(180);
   }
 
-  /** Scrolls smoothly so viewers can follow the page. */
+  /**
+   * Scrolls with an ease-in-out curve. The distance is driven by elapsed time (not a fixed step
+   * count) so slow wheel round-trips cannot make it stutter, and each wheel tick is a small delta.
+   */
   async scroll(page: Page, distance: number, durationMs = 2_000) {
-    const steps = 30;
+    const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
     await page.mouse.move(VIDEO_SIZE.width / 2, VIDEO_SIZE.height / 2);
-    for (let step = 0; step < steps; step += 1) {
-      await page.mouse.wheel(0, distance / steps);
-      await page.waitForTimeout(durationMs / steps);
+    const startedAt = Date.now();
+    let sent = 0;
+    for (;;) {
+      const progress = Math.min(1, (Date.now() - startedAt) / durationMs);
+      const target = Math.round(distance * easeInOut(progress));
+      if (target !== sent) {
+        await page.mouse.wheel(0, target - sent);
+        sent = target;
+      }
+      if (progress >= 1) return;
+      await page.waitForTimeout(8);
     }
   }
 

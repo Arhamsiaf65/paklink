@@ -4,7 +4,8 @@
  * query the QA flow guide refers to. Safe to run repeatedly: existing records are reused, never
  * duplicated, and passwords are reset to QA_SEED_PASSWORD on every run.
  *
- *   npx tsx --env-file=.env seed-qa.ts
+ *   npx tsx --env-file=.env seed-qa.ts                  (or: npm run seed:qa)
+ *   npx tsx --env-file=.env seed-qa.ts --reset-orders   (first deletes all QA orders and stickers the seed does not define)
  *
  * Required environment:
  *   QA_SEED_PASSWORD     password for every QA account
@@ -14,11 +15,12 @@
 import { prisma } from './src/lib/prisma.js';
 import { hashPassword } from './src/utils/password.util.js';
 import { normalizePakistaniMobile } from './src/utils/phone.js';
+import { passwordProblems } from './src/utils/password-policy.js';
 import { EVENT_FEES, STICKER_PRICES } from './src/config/pricing.js';
 import { buildSlots, countSlots, type ParkingAreaInput } from './src/modules/events/parking.layout.js';
 import { plateKeyOf } from './src/modules/events/plate.util.js';
 import { createHash, randomBytes } from 'node:crypto';
-import type { AssetType, StaffRole, StickerPlan, StickerStatus } from './src/generated/prisma/client.js';
+import type { AssetType, OrderFulfilment, OrderStatus, StaffRole, StickerDesign, StickerPlan, StickerStatus } from './src/generated/prisma/client.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -58,8 +60,6 @@ interface QaVehicle {
     make: string;
     model: string;
     color: string;
-    stickerCode: string;
-    plan: StickerPlan;
     allowMessages?: boolean;
     allowCalls?: boolean;
 }
@@ -107,17 +107,106 @@ async function ensureVehicle(userId: string, vehicle: QaVehicle) {
         data: { allowMessages: vehicle.allowMessages ?? true, allowCalls: vehicle.allowCalls ?? true, allowEmergencyAlerts: true },
     });
 
-    await ensureSticker(userId, vehicle.stickerCode, vehicle.plan, 'ACTIVE', asset.id);
     return asset;
 }
 
-async function ensureSticker(userId: string, code: string, plan: StickerPlan, status: StickerStatus, assetId: string | null) {
-    const existing = await prisma.sticker.findUnique({ where: { code } });
-    if (existing && existing.userId !== userId) {
-        throw new Error(`Sticker ${code} already belongs to another account.`);
+/** One sticker an order issued, and where it is now. `assetId` set means it is active on that vehicle. */
+interface QaSticker {
+    code: string;
+    assetId?: string;
+}
+
+/** A sticker order as the real checkout and admin fulfilment would leave it (be/src/modules/orders). */
+interface QaStickerOrder {
+    userId: string;
+    plan: StickerPlan;
+    design: StickerDesign;
+    paymentMethod: 'COD' | 'STRIPE';
+    status: OrderStatus;
+    fulfilment: OrderFulfilment;
+    /** How many days ago it was placed; the fulfilment dates follow from it. */
+    placedDaysAgo: number;
+    courier?: { name: string; trackingNumber: string };
+    stickers: QaSticker[];
+}
+
+const DELIVERY_ADDRESS = 'House 12, Street 4, G-11/2, Islamabad';
+
+/** Fulfilment timestamps a real order at this stage would carry, a day apart from when it was placed. */
+const fulfilmentDates = (order: QaStickerOrder) => {
+    const placedAt = Date.now() - order.placedDaysAgo * DAY_MS;
+    const stage = ['NEW', 'PRINTED', 'DISPATCHED', 'DELIVERED'].indexOf(order.fulfilment);
+    const dayAfterPlacing = (days: number) => new Date(Math.min(placedAt + days * DAY_MS, Date.now()));
+    return {
+        createdAt: new Date(placedAt),
+        printedAt: stage >= 1 ? dayAfterPlacing(1) : null,
+        dispatchedAt: stage >= 2 ? dayAfterPlacing(1.5) : null,
+        deliveredAt: stage >= 3 ? dayAfterPlacing(3) : null,
+    };
+};
+
+/**
+ * Creates (or puts back) a sticker order together with the stickers it issued, so every QA sticker belongs to an
+ * order exactly as the checkout makes them: printable by the admin, trackable by the customer. The order is found
+ * again through its first sticker's code, which keeps re-runs from duplicating it.
+ */
+async function ensureStickerOrder(order: QaStickerOrder) {
+    const [firstSticker] = order.stickers;
+    if (!firstSticker) throw new Error('A QA sticker order needs at least one sticker.');
+
+    const anchor = await prisma.sticker.findUnique({ where: { code: firstSticker.code }, select: { orderId: true, userId: true } });
+    if (anchor && anchor.userId !== order.userId) throw new Error(`Sticker ${firstSticker.code} already belongs to another account.`);
+
+    const data = {
+        userId: order.userId,
+        plan: order.plan,
+        quantity: order.stickers.length,
+        totalAmount: STICKER_PRICES[order.plan] * order.stickers.length,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        design: order.design,
+        fulfilment: order.fulfilment,
+        deliveryAddress: DELIVERY_ADDRESS,
+        courier: order.courier?.name ?? null,
+        trackingNumber: order.courier?.trackingNumber ?? null,
+        ...fulfilmentDates(order),
+    };
+    const saved = anchor?.orderId
+        ? await prisma.order.update({ where: { id: anchor.orderId }, data })
+        : await prisma.order.create({ data });
+
+    for (const sticker of order.stickers) {
+        const active = sticker.assetId !== undefined;
+        const status: StickerStatus = active ? 'ACTIVE' : 'AVAILABLE';
+        const stickerData = {
+            userId: order.userId,
+            orderId: saved.id,
+            plan: order.plan,
+            status,
+            assetId: sticker.assetId ?? null,
+            purchasedAt: data.createdAt,
+            activatedAt: active ? data.deliveredAt ?? new Date() : null,
+        };
+        await prisma.sticker.upsert({ where: { code: sticker.code }, update: stickerData, create: { code: sticker.code, ...stickerData } });
     }
-    const data = { userId, plan, status, assetId, activatedAt: status === 'ACTIVE' ? new Date() : null };
-    return existing ? prisma.sticker.update({ where: { code }, data }) : prisma.sticker.create({ data: { code, ...data } });
+    return saved;
+}
+
+/**
+ * `--reset-orders`: deletes every sticker order of the QA accounts and every sticker the seed does not define, then
+ * the seed builds them again. For when the order or sticker rules change and old QA data no longer fits them.
+ * Scans of a deleted sticker stay in the owner's history, just no longer linked to a sticker.
+ */
+async function resetQaStickerData(userIds: string[], keepCodes: string[]) {
+    const stale = await prisma.sticker.findMany({ where: { userId: { in: userIds }, code: { notIn: keepCodes } }, select: { id: true, code: true } });
+    const staleIds = stale.map((sticker) => sticker.id);
+    await prisma.$transaction([
+        prisma.qRInteraction.updateMany({ where: { stickerId: { in: staleIds } }, data: { stickerId: null } }),
+        prisma.sticker.deleteMany({ where: { id: { in: staleIds } } }),
+        prisma.sticker.updateMany({ where: { userId: { in: userIds } }, data: { orderId: null } }),
+        prisma.order.deleteMany({ where: { userId: { in: userIds } } }),
+    ]);
+    console.log(`Reset sticker data: removed ${stale.length} stale sticker(s)${stale.length ? ` (${stale.map((sticker) => sticker.code).join(', ')})` : ''} and every QA order.`);
 }
 
 async function ensureContact(userId: string, name: string, phoneNumber: string, relationship: string) {
@@ -323,25 +412,6 @@ async function ensureStaff(eventId: string, userId: string, name: string, phoneN
     return prisma.eventStaff.create({ data: { eventId, userId, name, phoneNumber, role } });
 }
 
-async function ensureOrder(userId: string, plan: StickerPlan, quantity: number, status: 'PENDING' | 'PAID', paymentMethod: 'COD' | 'STRIPE') {
-    const existing = await prisma.order.findFirst({ where: { userId, plan, paymentMethod } });
-    if (existing) {
-        // Reopen the cash order so "confirm cash payment" can be tested again.
-        return prisma.order.update({ where: { id: existing.id }, data: { status } });
-    }
-    return prisma.order.create({
-        data: {
-            userId,
-            plan,
-            quantity,
-            totalAmount: STICKER_PRICES[plan] * quantity,
-            status,
-            paymentMethod,
-            deliveryAddress: 'House 12, Street 4, G-11/2, Islamabad',
-        },
-    });
-}
-
 async function ensureSupportQuery() {
     const subject = 'QA: sticker not scanning';
     const existing = await prisma.supportQuery.findFirst({ where: { subject } });
@@ -357,7 +427,11 @@ async function ensureSupportQuery() {
 }
 
 async function main() {
-    const passwordHash = await hashPassword(requireEnv('QA_SEED_PASSWORD'));
+    const qaPassword = requireEnv('QA_SEED_PASSWORD');
+    // The demo accounts must follow the same password policy as real users, or the demo shows a weak password.
+    const problems = passwordProblems(qaPassword);
+    if (problems.length > 0) throw new Error(`QA_SEED_PASSWORD breaks the password policy: ${problems.join('; ')}.`);
+    const passwordHash = await hashPassword(qaPassword);
     const organiserPhone = requirePhoneEnv('QA_ORGANIZER_PHONE');
     const driverPhone = requirePhoneEnv('QA_DRIVER_PHONE');
 
@@ -376,21 +450,43 @@ async function main() {
         users[key] = await upsertAccount(accounts[key], passwordHash);
     }
 
-    // Vehicles with active stickers: scanning the driver's sticker texts the driver's real phone.
-    const driverAsset = await ensureVehicle(users.driver.id, {
-        name: 'QA Corolla', plate: 'QA-2026', make: 'Toyota', model: 'Corolla', color: 'White', stickerCode: 'PLK-QADR-VR22', plan: 'PRO',
-    });
-    await ensureVehicle(users.organiser.id, {
-        name: 'Admin Civic', plate: 'QA-1001', make: 'Honda', model: 'Civic', color: 'Grey', stickerCode: 'PLK-QAAD-MN33', plan: 'PREMIUM',
-    });
-    await ensureVehicle(users.privateOwner.id, {
-        name: 'Private Alto', plate: 'QA-3003', make: 'Suzuki', model: 'Alto', color: 'Silver', stickerCode: 'PLK-QASA-RA44', plan: 'SIMPLE',
-        allowMessages: false, allowCalls: false,
+    const driverAsset = await ensureVehicle(users.driver.id, { name: 'QA Corolla', plate: 'QA-2026', make: 'Toyota', model: 'Corolla', color: 'White' });
+    const organiserAsset = await ensureVehicle(users.organiser.id, { name: 'Admin Civic', plate: 'QA-1001', make: 'Honda', model: 'Civic', color: 'Grey' });
+    const privateAsset = await ensureVehicle(users.privateOwner.id, {
+        name: 'Private Alto', plate: 'QA-3003', make: 'Suzuki', model: 'Alto', color: 'Silver', allowMessages: false, allowCalls: false,
     });
 
-    // Unassigned stickers for the "attach a sticker to a vehicle" flow.
-    await ensureSticker(users.buyer.id, 'PLK-QABL-AL55', 'SIMPLE', 'AVAILABLE', null);
-    await ensureSticker(users.buyer.id, 'PLK-QABL-AL66', 'SIMPLE', 'AVAILABLE', null);
+    // Every sticker comes from an order, as in the real checkout. Between them the orders fill each tab of the admin's
+    // Sticker Orders page: to print, to dispatch, on the way, cash to collect and delivered.
+    const stickerOrders: QaStickerOrder[] = [
+        // Delivered and in use: scanning PLK-QADR-VR22 texts the driver's real phone.
+        { userId: users.driver.id, plan: 'PRO', design: 'TEAL', paymentMethod: 'STRIPE', status: 'COMPLETED', fulfilment: 'DELIVERED', placedDaysAgo: 20,
+            courier: { name: 'TCS', trackingNumber: 'TCS-77410236' }, stickers: [{ code: 'PLK-QADR-VR22', assetId: driverAsset.id }] },
+        { userId: users.organiser.id, plan: 'PREMIUM', design: 'MIDNIGHT', paymentMethod: 'STRIPE', status: 'COMPLETED', fulfilment: 'DELIVERED', placedDaysAgo: 18,
+            courier: { name: 'Leopards', trackingNumber: 'LP-50921844' }, stickers: [{ code: 'PLK-QAAD-MN33', assetId: organiserAsset.id }] },
+        // Cash order whose cash was collected at the door; the owner has messages and calls turned off.
+        { userId: users.privateOwner.id, plan: 'SIMPLE', design: 'CLASSIC', paymentMethod: 'COD', status: 'PAID', fulfilment: 'DELIVERED', placedDaysAgo: 15,
+            courier: { name: 'TCS', trackingNumber: 'TCS-77418812' }, stickers: [{ code: 'PLK-QASA-RA44', assetId: privateAsset.id }] },
+        // Delivered but not yet used: the buyer activates one and attaches it to a vehicle.
+        { userId: users.buyer.id, plan: 'SIMPLE', design: 'CLASSIC', paymentMethod: 'STRIPE', status: 'COMPLETED', fulfilment: 'DELIVERED', placedDaysAgo: 10,
+            courier: { name: 'M&P', trackingNumber: 'MP-3304187' }, stickers: [{ code: 'PLK-QABL-AL55' }, { code: 'PLK-QABL-AL66' }] },
+        // Cash on delivery, just placed: to print, then dispatch, deliver and confirm the cash.
+        { userId: users.buyer.id, plan: 'SIMPLE', design: 'TEAL', paymentMethod: 'COD', status: 'PENDING', fulfilment: 'NEW', placedDaysAgo: 0,
+            stickers: [{ code: 'PLK-QABL-CD77' }, { code: 'PLK-QABL-CD88' }] },
+        // Paid by card and printed: to dispatch.
+        { userId: users.organiser.id, plan: 'PRO', design: 'TEAL', paymentMethod: 'STRIPE', status: 'PAID', fulfilment: 'PRINTED', placedDaysAgo: 2,
+            stickers: [{ code: 'PLK-QAAD-PR44' }] },
+        // Paid by card and with the courier: the driver follows it on My orders.
+        { userId: users.driver.id, plan: 'PRO', design: 'CLASSIC', paymentMethod: 'STRIPE', status: 'PAID', fulfilment: 'DISPATCHED', placedDaysAgo: 3,
+            courier: { name: 'Leopards', trackingNumber: 'LP-50933107' }, stickers: [{ code: 'PLK-QADR-TR99' }] },
+    ];
+    if (process.argv.includes('--reset-orders')) {
+        await resetQaStickerData(
+            Object.values(users).map((user) => user.id),
+            stickerOrders.flatMap((order) => order.stickers.map((sticker) => sticker.code)),
+        );
+    }
+    for (const order of stickerOrders) await ensureStickerOrder(order);
 
     // Emergency contacts point at the other real phone, so emergency alerts are visible too.
     await ensureContact(users.driver.id, 'PakLink Admin', organiserPhone, 'Brother');
@@ -413,21 +509,20 @@ async function main() {
     await ensureStaff(liveEvent.id, users.gatekeeper.id, accounts.gatekeeper.displayName, accounts.gatekeeper.phoneNumber, 'GATEKEEPER');
     await ensureStaff(liveEvent.id, users.security.id, accounts.security.displayName, accounts.security.phoneNumber, 'SECURITY');
 
-    await ensureOrder(users.buyer.id, 'SIMPLE', 2, 'PENDING', 'COD');
-    await ensureOrder(users.driver.id, 'PRO', 1, 'PAID', 'STRIPE');
     await ensureSupportQuery();
 
     console.log('QA world ready.');
     console.table(
         Object.values(accounts).map(({ displayName, userName, phoneNumber }) => ({ displayName, userName, phoneNumber })),
     );
-    console.log(`Live event:   /event/${LIVE_EVENT_TOKEN}   (54 spaces, 14 demo cars already through the gate and one escalated incident; VIPs by plate: QA-2026 and QA-5050 one-tap, QA-4040 needs a code; any other plate is a walk-in. Sample-clip plates: QA 2026 = VIP one-tap, LEA 4729 = new car needing a code)`);
+    console.log(`Live event:   /event/${LIVE_EVENT_TOKEN}   (${countSlots(LIVE_EVENT_AREAS)} spaces, 14 demo cars already through the gate and one escalated incident; VIPs by plate: QA-2026 and QA-5050 one-tap, QA-4040 needs a code; any other plate is a walk-in. Sample-clip plates: QA 2026 = VIP one-tap, LEA 4729 = new car needing a code)`);
     console.log(`Cash event:   /event/${MANUAL_PAYMENT_EVENT_TOKEN} (awaiting admin approval)`);
     const demoIncident = await prisma.eventIncident.findFirst({ where: { eventId: liveEvent.id, status: 'ESCALATED' }, include: { interaction: true } });
     if (demoIncident?.interaction.ownerToken) {
         console.log(`Owner chat:   /contact/o/${demoIncident.interaction.ownerToken}   (the escalated incident's chat, for the smart-reply demo; sign in as qadriver)`);
     }
     console.log('Stickers:     /scan/PLK-QADR-VR22 (QA Driver), /scan/PLK-QAAD-MN33 (PakLink Admin), /scan/PLK-QASA-RA44 (messages off)');
+    console.log('Orders:       7 sticker orders, one per admin tab (to print, to dispatch, on the way, cash to collect, delivered). Re-run with --reset-orders after changing order rules.');
 }
 
 main()

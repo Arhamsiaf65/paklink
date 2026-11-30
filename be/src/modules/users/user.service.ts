@@ -20,14 +20,6 @@ const updateQuietHours = async (userId: string, quietHours: { start: number; end
 };
 
 const changePassword = async (userId: string, currentPassword: string, newPassword: string) => {
-    if (!currentPassword || !newPassword) {
-        throw new AppError("Current and new password are required", 400);
-    }
-
-    if (newPassword.length < 8) {
-        throw new AppError("New password must be at least 8 characters", 400);
-    }
-
     const currentHash = await userRepository.getPasswordHash(userId);
     if (!currentHash) throw new AppError("User not found", 404);
 

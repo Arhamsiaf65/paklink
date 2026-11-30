@@ -6,12 +6,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Form, Input } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { AuthHeader } from "@/components/auth/auth-header";
+import { NewPasswordField } from "@/components/auth/new-password-field";
 import { useSendSignUpCode, useVerifyAndSignUp } from "@/hooks/use-auth-forms";
 import type { NewAccount } from "@/services/auth.service";
 import { formatPakistaniMobile, pakistaniMobileRule, PHONE_PLACEHOLDER } from "@/lib/phone";
 
 const OTP_LENGTH = 6;
-const MIN_PASSWORD_LENGTH = 6;
 
 function SignUpFlow() {
   const router = useRouter();
@@ -77,16 +77,7 @@ function SignUpFlow() {
           >
             <Input placeholder={PHONE_PLACEHOLDER} autoComplete="tel" inputMode="tel" />
           </Form.Item>
-          <Form.Item
-            label="Password"
-            name="password"
-            rules={[
-              { required: true, message: "Choose a password." },
-              { min: MIN_PASSWORD_LENGTH, message: `Use at least ${MIN_PASSWORD_LENGTH} characters.` },
-            ]}
-          >
-            <Input.Password placeholder="Create a password" autoComplete="new-password" />
-          </Form.Item>
+          <NewPasswordField name="password" label="Password" requiredMessage="Choose a password." placeholder="Create a password" />
           <Button type="primary" htmlType="submit" block loading={sendCode.isPending} className="!mt-2">
             Continue
           </Button>

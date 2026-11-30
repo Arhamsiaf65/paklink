@@ -1,0 +1,59 @@
+# Render Blueprint: the backend as a free Docker web service.
+# Secrets are marked sync:false and are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: paklink-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./be/Dockerfile
+    dockerContext: ./be
+    # The project has no migration files, so the schema is synced from schema.prisma on each start.
+    dockerCommand: sh -c "npx prisma db push && npm start"
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      # Origins allowed by CORS: the web app and the admin panel.
+      - key: FRONT_END_URL
+        value: https://paklink-dusky.vercel.app,https://paklink-admin.vercel.app
+      # Public address of the web app: printed sticker QR codes, SMS links and Stripe redirects all start with it.
+      - key: WEB_APP_URL
+        value: https://paklink-dusky.vercel.app
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: KNOWN_DRIVER_KEY
+        sync: false
+      - key: SMS_DRIVER
+        sync: false
+      - key: SMS_GATEWAY_URL
+        sync: false
+      - key: SMS_GATEWAY_USER
+        sync: false
+      - key: SMS_GATEWAY_PASSWORD
+        sync: false
+      - key: SMS_GATEWAY_DEVICE_ID
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: OCR_SERVICE_URL
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

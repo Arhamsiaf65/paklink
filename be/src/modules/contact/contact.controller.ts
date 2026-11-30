@@ -5,6 +5,8 @@ import crypto from "node:crypto";
 import { z } from "zod";
 import { AppError } from "../../utils/AppError.js";
 import { coordinatesSchema } from "../../lib/coordinates.js";
+import { readAccessToken } from "../../middleware/auth.middleware.js";
+import { crossSiteCookieOptions } from "../auth/auth.cookies.js";
 
 /** Long-lived, HttpOnly cookie that tells one scanner browser from another, so an owner's block can follow the device. */
 const SCANNER_DEVICE_COOKIE = "scannerDevice";
@@ -17,7 +19,7 @@ const identifyScannerDevice = (req: Request, res: Response): string => {
     const existing = req.cookies?.[SCANNER_DEVICE_COOKIE];
     if (typeof existing === "string" && /^[a-f0-9]{64}$/.test(existing)) return hashDevice(existing);
     const deviceId = crypto.randomBytes(32).toString("hex");
-    res.cookie(SCANNER_DEVICE_COOKIE, deviceId, { httpOnly: true, secure: true, sameSite: "lax", maxAge: SCANNER_DEVICE_MAX_AGE_MS });
+    res.cookie(SCANNER_DEVICE_COOKIE, deviceId, { ...crossSiteCookieOptions(), maxAge: SCANNER_DEVICE_MAX_AGE_MS });
     return hashDevice(deviceId);
 };
 
@@ -44,9 +46,9 @@ const getSession = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const token = req.params.token as string;
         
-        // Optional auth: Try to extract userId from cookies if present
+        // Optional auth: a signed-in owner opening their own chat is recognised; anyone else is anonymous.
         let userId: string | undefined;
-        const accessToken = req.cookies?.accessToken;
+        const accessToken = readAccessToken(req);
         
         if (accessToken) {
             try {

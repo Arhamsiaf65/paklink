@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { SOCKET_URL } from "@/lib/endpoints";
 import { io, Socket } from "socket.io-client";
 import { api } from "@/lib/api";
 import { Button, Card, Modal, Result, Spin } from "antd";
@@ -158,8 +159,7 @@ export default function ContactChat({ token, rolePath }: ChatProps) {
     }, [socket, sessionData]);
 
     const initSocket = (myRole: string) => {
-        const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || process.env.NEXT_PUBLIC_API_URL?.replace("/api", "") || "http://localhost:4000";
-        const newSocket = io(socketUrl, {
+        const newSocket = io(SOCKET_URL, {
             auth: { token },
             withCredentials: true
         });

@@ -16,19 +16,24 @@ const toLocalInput = (date: Date) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
+/** The real PakLink mark (same paths as parklink-web's BrandMark) in the dark-theme logo colours. */
+const BRAND_MARK_SVG = `<svg viewBox="0 0 64 64" width="120" height="120" aria-hidden="true">
+  <defs><linearGradient id="m" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2BB5A3"/><stop offset="1" stop-color="#0A8379"/></linearGradient></defs>
+  <path d="M17 50V22a11 11 0 0 1 11-11h10a14 14 0 0 1 0 28H27" fill="none" stroke="url(#m)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M9 52c13 9 34 7 46-9" fill="none" stroke="#8FE3D8" stroke-width="4.5" stroke-linecap="round"/>
+</svg>`;
+
 const titleCard = (heading: string, subheading: string) => `<!doctype html>
 <html><head><style>
   html, body { margin: 0; height: 100%; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-    background: radial-gradient(circle at 30% 20%, #1B2028, #12151A 70%); color: #F3F4F2;
+    background: radial-gradient(circle at 30% 20%, #16294A, #0D1B30 70%); color: #EAF2F7;
     font-family: "Space Grotesk", Inter, "Segoe UI", system-ui, sans-serif; }
-  .mark { display: flex; align-items: baseline; font-size: 96px; font-weight: 700; letter-spacing: -.02em; }
-  .mark .p { display: inline-flex; align-items: center; justify-content: center; width: 104px; height: 104px;
-    border-radius: 24px; background: #FFB238; color: #12151A; margin-right: 6px; }
-  .mark .link { color: #FFB238; }
-  p { margin: 0; font-size: 28px; color: #9BA3AE; }
+  .mark { display: flex; align-items: center; gap: 22px; font-size: 96px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: #EAF2F7; }
+  .mark .link { color: #3FD0BF; }
+  p { margin: 0; font-size: 28px; color: #A9BAC9; }
 </style></head>
-<body><div class="mark"><span class="p">P</span>ak<span class="link">Link</span></div>
+<body><div class="mark">${BRAND_MARK_SVG}<span>Pak<span class="link">Link</span></span></div>
 <h1 style="margin:0;font-size:34px;font-weight:600">${heading}</h1><p>${subheading}</p></body></html>`;
 
 /**
@@ -54,7 +59,7 @@ const cameraCard = (photo: Buffer) => `<!doctype html>
 <html><head><style>
   html, body { margin: 0; height: 100%; }
   body { display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle at 30% 20%, #1B2028, #12151A 70%); font-family: Inter, "Segoe UI", sans-serif; }
+    background: radial-gradient(circle at 30% 20%, #16294A, #0D1B30 70%); font-family: Inter, "Segoe UI", sans-serif; }
   .phone { width: 380px; height: 660px; border-radius: 46px; background: #000; padding: 14px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
   .screen { position: relative; height: 100%; border-radius: 34px; overflow: hidden;
     background: linear-gradient(#9fb4c7 0%, #c9d3dc 30%, #5b5f63 30.5%, #6c7176 100%); }
@@ -66,7 +71,7 @@ const cameraCard = (photo: Buffer) => `<!doctype html>
   .light.left { left: 60px; } .light.right { right: 60px; }
   .plate { position: absolute; left: 50%; top: 200px; width: 230px; transform: translateX(-50%) rotate(-1.5deg);
     box-shadow: 0 6px 14px rgba(0,0,0,.35); border-radius: 6px; }
-  .frame { position: absolute; left: 60px; right: 60px; top: 330px; height: 110px; border: 3px solid #FFB238; border-radius: 14px; }
+  .frame { position: absolute; left: 60px; right: 60px; top: 330px; height: 110px; border: 3px solid #3FD0BF; border-radius: 14px; }
   .hint { position: absolute; top: 30px; width: 100%; text-align: center; color: #fff; font-size: 15px; font-weight: 600;
     text-shadow: 0 1px 3px rgba(0,0,0,.6); }
   .shutter { position: absolute; bottom: 28px; left: 50%; width: 64px; height: 64px; margin-left: -32px;
@@ -105,18 +110,18 @@ function realFootageCard({ source, summary, perPlate }: OcrEvaluation): string {
 <html><head><meta charset="utf-8"><style>
   html, body { margin: 0; height: 100%; }
   body { display: grid; grid-template-columns: 1fr 330px; gap: 28px; padding: 70px 44px 120px; box-sizing: border-box;
-    background: radial-gradient(circle at 30% 20%, #1B2028, #12151A 70%); color: #F3F4F2; font-family: Inter, "Segoe UI", sans-serif; }
+    background: radial-gradient(circle at 30% 20%, #16294A, #0D1B30 70%); color: #EAF2F7; font-family: Inter, "Segoe UI", sans-serif; }
   video { width: 100%; max-height: 100%; border-radius: 18px; background: #000; box-shadow: 0 20px 60px rgba(0,0,0,.5); align-self: center; }
-  aside { align-self: center; background: #1B2028; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 22px; }
-  .score { font: 700 64px/1 "Space Grotesk", Inter, sans-serif; color: #FFB238; }
-  .label { color: #9BA3AE; margin: 6px 0 16px; }
-  .facts { display: flex; gap: 18px; font-size: 14px; color: #9BA3AE; margin-bottom: 14px; }
-  .facts b { display: block; color: #F3F4F2; font-size: 22px; }
+  aside { align-self: center; background: #16294A; border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 22px; }
+  .score { font: 700 64px/1 "Space Grotesk", Inter, sans-serif; color: #3FD0BF; }
+  .label { color: #A9BAC9; margin: 6px 0 16px; }
+  .facts { display: flex; gap: 18px; font-size: 14px; color: #A9BAC9; margin-bottom: 14px; }
+  .facts b { display: block; color: #EAF2F7; font-size: 22px; }
   ul { list-style: none; margin: 0; padding: 0; font-size: 15px; }
   li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid rgba(255,255,255,.08); font-weight: 600; }
-  li span { width: 20px; } li.ok span { color: #2FBE7A; } li.miss span { color: #E7555A; }
-  li em { margin-left: auto; font-style: normal; font-weight: 400; color: #9BA3AE; font-size: 13px; }
-  .credit { grid-column: 1 / -1; font-size: 13px; color: #9BA3AE; margin-top: -12px; }
+  li span { width: 20px; } li.ok span { color: #3DB872; } li.miss span { color: #E5555B; }
+  li em { margin-left: auto; font-style: normal; font-weight: 400; color: #A9BAC9; font-size: 13px; }
+  .credit { grid-column: 1 / -1; font-size: 13px; color: #A9BAC9; margin-top: -12px; }
 </style></head>
 <body>
   <video src="annotated.webm#t=${start.toFixed(1)}" autoplay muted playsinline loop></video>
@@ -141,8 +146,11 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   const driver: TestUser = { displayName: "Ali Raza", phoneNumber: "+923214567890", password: "AliRaza-2026!" };
   const plate = "LEA-4729";
   const eventName = "Lahore Auto Expo";
-  // The plate as the camera reads it (the OCR service writes "LEA 4729"); the car is admitted at the gate, not pre-registered.
-  const readPlate = plate.replace("-", " ");
+  // A walk-in car as the camera reads it (the OCR service writes "LEB 5810"): not Ali's car, not registered ahead, so the
+  // gate asks for the driver's number and a code.
+  const readPlate = "LEB 5810";
+  // A second driver registers by scanning the event QR; the sample clip shows this plate arriving at the gate.
+  const registered = { plate: "QA 2026", phoneNumber: "+923335550123" };
 
   // The dev servers compile each page on its first visit, which would show up on camera as a
   // long spinner. Request every page once, off camera, so they are ready before filming.
@@ -154,11 +162,17 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
     ...webPages.map((page) => warmUp.get(`${E2E_URLS.web}${page}`, { timeout: 180_000 })),
     ...adminPages.map((page) => warmUp.get(`${E2E_URLS.admin}${page}`, { timeout: 180_000 })),
   ]);
+  // The first plate reading makes the OCR service load its models (up to a minute); do that off camera too.
+  const ocrUrl = process.env.E2E_OCR_URL;
+  if (ocrUrl) {
+    const warmPlate = await renderPlatePhoto(browser, "QA 2026");
+    await warmUp.post(`${ocrUrl}/plates`, { multipart: { file: { name: "warm.png", mimeType: "image/png", buffer: warmPlate } }, timeout: 180_000 });
+  }
   await warmUp.dispose();
 
   // ── Title ───────────────────────────────────────────────────────────────
   const title = await director.camera("title");
-  await title.setContent(titleCard("Product walkthrough", "Anonymous car contact · Event parking"));
+  await title.setContent(titleCard("Every car reachable. Every event calm.", "Anonymous car contact · Event parking · AI for organizers"));
   await director.cut(title);
   await director.chapter(CHAPTERS.intro);
   await director.say("intro1");
@@ -181,7 +195,7 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   await director.say("signup1", async () => {
     await web.goto("/sign-up");
     await director.type(web.getByPlaceholder("John Doe"), driver.displayName);
-    await director.type(web.getByPlaceholder("+923001234567"), driver.phoneNumber);
+    await director.type(web.getByPlaceholder("03001234567"), `0${driver.phoneNumber.slice(3)}`);
     await director.type(web.getByPlaceholder("Create a password"), driver.password);
     await director.click(web.getByRole("button", { name: /continue/i }));
   });
@@ -189,10 +203,10 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
     await expect(web.getByRole("heading", { name: "Verify Phone" })).toBeVisible();
     await director.type(web.getByPlaceholder("••••••"), await readOtp(driver.phoneNumber));
     await director.click(web.getByRole("button", { name: /verify & sign up/i }));
-    await expect(web.getByRole("heading", { level: 1, name: /Ali$/ })).toBeVisible();
+    await expect(web.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   });
   await director.say("dash1", async () => {
-    await director.pointAt(web.getByText("Vehicles", { exact: true }));
+    await director.pointAt(web.getByRole("region", { name: "Your protection right now" }));
     await web.waitForTimeout(700);
     await director.pointAt(web.getByRole("link", { name: /add your first vehicle/i }));
   });
@@ -200,8 +214,9 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   // ── Vehicles ────────────────────────────────────────────────────────────
   await director.chapter(CHAPTERS.assets);
   await director.say("asset1", async () => {
+    // The "Add vehicle" link opens the form straight away.
     await director.click(web.getByRole("link", { name: "Add vehicle" }));
-    await director.click(web.getByRole("button", { name: "Add Vehicle" }).first());
+    await expect(web.getByRole("dialog", { name: "Add new vehicle" })).toBeVisible();
     await director.type(web.getByLabel("Nickname"), "Family Car");
     await director.type(web.getByLabel("Registration number"), plate);
     await director.type(web.getByLabel("Make"), "Honda");
@@ -239,10 +254,10 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
     await director.type(admin.getByPlaceholder("admin@paklink.com"), email);
     await director.type(admin.getByPlaceholder("••••••••"), password);
     await director.click(admin.getByRole("button", { name: /sign in/i }));
-    await expect(admin.getByRole("heading", { level: 1, name: /Sana 👋$/ })).toBeVisible();
+    await expect(admin.getByText("Hello, Sana")).toBeVisible();
   });
   await director.say("adminDash", async () => {
-    await director.pointAt(admin.getByText("Received today", { exact: true }));
+    await director.pointAt(admin.getByText("Revenue received", { exact: true }));
     await admin.waitForTimeout(600);
     await director.pointAt(admin.getByRole("region", { name: "Pending approval" }));
     await admin.waitForTimeout(600);
@@ -268,7 +283,7 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   await director.say("sticker2", async () => {
     await director.click(web.getByRole("button", { name: "Sticker actions" }));
     await director.click(web.getByRole("menuitem", { name: "Attach Asset" }));
-    await director.click(web.getByRole("combobox"));
+    await director.click(web.getByRole("combobox", { name: "Vehicle" }));
     await director.click(web.getByTitle(`${plate} (VEHICLE)`));
     await director.click(web.getByRole("button", { name: "Attach", exact: true }));
     await expect(web.getByText("Attached Asset")).toBeVisible();
@@ -357,20 +372,60 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   });
   const eventUrl = web.url();
 
+  // The event's public QR code points at /event/<publicToken>.
+  const organizerApi = await playwright.request.newContext({ baseURL: E2E_URLS.backend });
+  const organizerToken = await signIn(organizerApi, driver);
+  const events = await (await organizerApi.get("/api/admin/events", { headers: bearer(organizerToken) })).json();
+  const publicToken: string = events.data.events.find((e: { name: string }) => e.name === eventName).publicToken;
+  await organizerApi.dispose();
+
+  // A driver registers their own car by scanning the event's QR code.
+  const stranger2 = await director.camera("registrant", E2E_URLS.web);
+  await stranger2.goto(`/event/${publicToken}`);
+  await director.cut(stranger2);
+  await director.say("reg1", async () => {
+    await director.click(stranger2.getByRole("button", { name: /i'm parking here/i }));
+    await director.type(stranger2.getByPlaceholder("e.g. LEA 4729"), registered.plate);
+    await director.type(stranger2.getByPlaceholder("03001234567"), registered.phoneNumber);
+    await director.click(stranger2.getByRole("button", { name: /send me a code/i }));
+  });
+  await director.say("reg2", async () => {
+    await expect(stranger2.getByRole("heading", { name: "Enter the code" })).toBeVisible();
+    const code = await readOtp(registered.phoneNumber, "event-entry");
+    await stranger2.getByRole("textbox", { name: "OTP Input 1" }).click();
+    await stranger2.keyboard.type(code, { delay: 140 });
+    await expect(stranger2.getByRole("heading", { name: "You are registered" })).toBeVisible();
+  });
+  await director.cut(web);
+
   // No pre-registration: the parking drawn for the event is what the gate hands out.
   await director.say("event5", async () => {
     await director.click(web.getByRole("navigation", { name: "Event sections" }).getByRole("link", { name: "Parking" }));
     await expect(web.getByText("of 46 taken", { exact: false })).toBeVisible();
     await director.pointAt(web.getByRole("button", { name: "A-1-01, free" }));
   });
+  // At the gate a live camera follows the plate; the clip is a recording, so no webcam is needed.
+  await web.goto(`${eventUrl}/gate`);
+  await director.cut(web);
+  await director.chapter(CHAPTERS.gate);
+  await director.say("live1", async () => {
+    await director.click(web.getByRole("button", { name: "Sample clip" }));
+    await expect(web.getByRole("button", { name: /admit and assign a space/i })).toBeVisible({ timeout: 120_000 });
+  });
+  await director.say("live2", async () => {
+    await director.click(web.getByRole("button", { name: /admit and assign a space/i }));
+    await expect(web.getByText("A-1-01", { exact: true }).first()).toBeVisible();
+    await web.waitForTimeout(1_200);
+    await director.click(web.getByRole("button", { name: "Turn camera off" }));
+    await director.click(web.getByRole("button", { name: "Next car" }));
+  });
+
   // The gatekeeper photographs the arriving car's number plate.
   const platePhoto = await renderPlatePhoto(browser, readPlate);
   await title.setContent(cameraCard(platePhoto));
   await director.cut(title);
-  await director.chapter(CHAPTERS.gate);
   await director.say("event6");
 
-  await web.goto(`${eventUrl}/gate`);
   await director.cut(web);
   await director.say("ocr1", async () => {
     const chooser = web.waitForEvent("filechooser");
@@ -385,9 +440,9 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
     await expect(web.getByText("Ask the driver to read it out", { exact: false })).toBeVisible();
     // The driver reads the code from their phone to security, who types it in.
     const code = await readOtp(driver.phoneNumber, "event-entry");
-    await web.getByRole("textbox").first().click();
+    await web.getByRole("textbox", { name: "OTP Input 1" }).click();
     await web.keyboard.type(code, { delay: 120 });
-    await expect(web.getByText("A-1-01", { exact: true })).toBeVisible();
+    await expect(web.getByText("A-1-02", { exact: true }).first()).toBeVisible();
   });
 
   // ── Plate recognition on real street footage (only when a clip was evaluated) ─────────
@@ -404,13 +459,6 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   }
   await director.chapter(CHAPTERS.events);
 
-  // The event's public QR code points at /event/<publicToken>.
-  const organizerApi = await playwright.request.newContext({ baseURL: E2E_URLS.backend });
-  const organizerToken = await signIn(organizerApi, driver);
-  const events = await (await organizerApi.get("/api/admin/events", { headers: bearer(organizerToken) })).json();
-  const publicToken: string = events.data.events.find((e: { name: string }) => e.name === eventName).publicToken;
-  await organizerApi.dispose();
-
   await stranger.goto(`/event/${publicToken}`);
   await director.cut(stranger);
   await director.say("event7", async () => {
@@ -425,21 +473,62 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   await director.say("event8", async () => {
     await director.click(stranger.getByRole("button", { name: /notify driver/i }));
     await expect(stranger.getByText("Driver Notified!")).toBeVisible();
+    // The page opens the anonymous chat by itself a moment later; the reporter adds a line.
+    await expect(stranger).toHaveURL(/\/contact\/s\//, { timeout: 15_000 });
+    await director.type(stranger.getByPlaceholder("Type a message..."), "Please hurry, the exit lane is blocked!");
+    await director.click(stranger.getByRole("button", { name: "Send message" }));
   });
 
   await web.goto(`${eventUrl}/incidents`);
   await director.cut(web);
-  await director.say("event9", () => director.pointAt(web.getByRole("cell").filter({ hasText: readPlate }).first()));
+  await director.say("event9", () => director.pointAt(web.getByRole("cell").filter({ hasText: registered.plate }).first()));
   await director.say("event10", async () => {
     await director.click(web.getByRole("button", { name: "Resolve" }));
     await director.type(web.getByPlaceholder(/driver was contacted/i), "Driver moved the car and switched the lights off.");
     await director.click(web.getByRole("button", { name: "Mark as Resolved" }));
-    await expect(web.getByText("Resolved", { exact: true })).toBeVisible();
+    await expect(web.getByText("Resolved", { exact: true }).first()).toBeVisible();
   });
   await director.say("event11", async () => {
     await web.goto(eventUrl);
     await expect(web.getByText(`${readPlate} Entered`)).toBeVisible();
     await director.scroll(web, 700, 2_500);
+  });
+  // The driver who registered by QR is alerted by SMS and opens the private chat.
+  const [ownerChat] = await waitForSms(registered.phoneNumber, /\/contact\/o\/[a-f0-9]{64}/);
+  const owner = await director.camera("owner", E2E_URLS.web);
+  await owner.goto(ownerChat);
+  await director.cut(owner);
+  await director.say("reply1", () => expect(owner.getByText("Please hurry, the exit lane is blocked!")).toBeVisible());
+  await director.say("reply2", async () => {
+    await director.click(owner.getByRole("button", { name: "Suggest replies" }));
+    const chips = owner.getByLabel("Suggested replies").locator(".ant-tag");
+    await expect(chips.first()).toBeVisible({ timeout: 45_000 });
+    await owner.waitForTimeout(1_800);
+    await director.click(chips.first());
+  });
+
+  // The organizer's AI: a briefing on the overview, and the Copilot.
+  await web.goto(eventUrl);
+  await director.cut(web);
+  await director.say("ai1", async () => {
+    const briefing = web.getByRole("region", { name: "AI briefing" });
+    await expect(briefing).toBeVisible();
+    // The briefing was first written while the lot was still empty; ask for a fresh one that matches the numbers below.
+    await director.click(briefing.getByRole("button", { name: "Refresh the briefing" }));
+    await expect(briefing.locator("p").first()).not.toBeEmpty({ timeout: 45_000 });
+    await web.waitForTimeout(5_500);
+  });
+  await director.say("ai2", async () => {
+    await director.clickDirect(web.getByRole("button", { name: "Ask PakLink Copilot" }));
+    await director.click(web.getByRole("button", { name: "Summarise the last hour" }));
+    await expect(web.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 60_000 });
+  });
+  await director.say("ai3", async () => {
+    await director.type(web.getByLabel("Ask the Copilot"), "When was the gate busiest?");
+    await director.clickDirect(web.getByRole("button", { name: "Send" }));
+    await expect(web.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 60_000 });
+    await web.waitForTimeout(1_500);
+    await web.keyboard.press("Escape");
   });
   await director.say("event12", async () => {
     await director.scroll(web, -700, 800);
@@ -451,14 +540,14 @@ test("PakLink product walkthrough", async ({ browser, playwright }) => {
   await director.cut(admin);
   await director.chapter(CHAPTERS.platform);
   await director.say("admin3", async () => {
-    await expect(admin.getByRole("region", { name: "Recent orders" }).getByText(driver.displayName).first()).toBeVisible();
-    await director.pointAt(admin.getByText("Orders today", { exact: true }));
+    await expect(admin.getByText("Orders placed", { exact: true })).toBeVisible();
+    await director.pointAt(admin.getByText("Orders placed", { exact: true }));
     await admin.waitForTimeout(600);
     await director.scroll(admin, 500, 2_000);
   });
 
   // ── Outro ───────────────────────────────────────────────────────────────
-  await title.setContent(titleCard("Thank you", "Final Year Project demo"));
+  await title.setContent(titleCard("PakLink", "Reachable cars. Calm events."));
   await director.cut(title);
   await director.chapter(CHAPTERS.outro);
   await director.say("outro");

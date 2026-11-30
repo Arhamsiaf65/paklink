@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Spin } from "antd";
 import {
   CalendarOutlined,
   CustomerServiceOutlined,
@@ -12,6 +11,7 @@ import {
   TeamOutlined,
 } from "@ant-design/icons";
 import { AppShell, type NavSection } from "@/components/shell";
+import { ContentLoader } from "@/components/ui/content-loader";
 import { NotificationBell } from "@/components/shell/notification-bell";
 import { useReviewNotifications } from "@/hooks/use-review-notifications";
 import { api } from "@/lib/api";
@@ -55,13 +55,8 @@ export function AdminLayout({ children }: { children: ReactNode }) {
     }
   }, [logout, router]);
 
-  if (!hydrated || !isAdmin) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-paper">
-        <Spin size="large" />
-      </div>
-    );
-  }
+  // The shell renders straight away; only the content area waits for the session, so nothing jumps once it is known.
+  const signedIn = hydrated && isAdmin;
 
   return (
     <AppShell
@@ -70,9 +65,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
       user={{ name: user?.displayName || "Administrator", caption: "Platform administrator" }}
       onLogout={handleLogout}
       homeHref="/"
-      headerActions={<NotificationBell {...notifications} emptyText="Nothing is waiting for review." />}
+      headerActions={signedIn ? <NotificationBell {...notifications} emptyText="Nothing is waiting for review." /> : null}
     >
-      {children}
+      {signedIn ? children : <ContentLoader />}
     </AppShell>
   );
 }

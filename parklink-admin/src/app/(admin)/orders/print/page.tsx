@@ -4,7 +4,6 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Alert, Button, Skeleton, Switch } from "antd";
 import { ArrowLeftOutlined, CheckOutlined, PrinterOutlined } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
 import { StickerSheet } from "@/components/stickers/sticker-sheet";
 import { LinkButton } from "@/components/ui/link-button";
@@ -69,10 +68,10 @@ function BulkPrintContent() {
 
 export default function BulkPrintPage() {
   return (
-    <AdminLayout>
+    <>
       <Suspense fallback={<Skeleton active paragraph={{ rows: 8 }} />}>
         <BulkPrintContent />
       </Suspense>
-    </AdminLayout>
+    </>
   );
 }

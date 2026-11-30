@@ -57,30 +57,29 @@ const MAX_ACTIVE_SESSIONS = 5;
 
 const createSession = async (data: CreateSessionInput) => {
     return prisma.$transaction(async (tx) => {
-        // Find active sessions for this user
+        // Least recently used first: a session counts as used when it is created and every time it is refreshed.
         const activeSessions = await tx.authSession.findMany({
             where: {
                 userId: data.userId,
                 revokedAt: null,
                 expiresAt: { gt: new Date() },
             },
-            orderBy: { createdAt: 'asc' },
+            orderBy: [{ lastUsedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+            select: { id: true },
         });
 
-        // Keep at most MAX_ACTIVE_SESSIONS devices signed in (browser, installed app, other phones); the oldest are signed out.
-        if (activeSessions.length >= MAX_ACTIVE_SESSIONS) {
-            const sessionsToRevoke = activeSessions.slice(0, activeSessions.length - (MAX_ACTIVE_SESSIONS - 1));
-            for (const session of sessionsToRevoke) {
-                await tx.authSession.update({
-                    where: { id: session.id },
-                    data: { revokedAt: new Date() },
-                });
-            }
+        // Keep at most MAX_ACTIVE_SESSIONS devices signed in. The ones signed out are those idle the longest, so a
+        // device in daily use is never pushed out by new sign-ins elsewhere (shared demo accounts showed exactly that).
+        const excess = activeSessions.length - (MAX_ACTIVE_SESSIONS - 1);
+        if (excess > 0) {
+            await tx.authSession.updateMany({
+                where: { id: { in: activeSessions.slice(0, excess).map((session) => session.id) } },
+                data: { revokedAt: new Date() },
+            });
         }
 
-        // Create the new session
         return tx.authSession.create({
-            data,
+            data: { ...data, lastUsedAt: new Date() },
         });
     });
 };

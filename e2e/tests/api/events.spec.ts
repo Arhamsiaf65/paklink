@@ -271,6 +271,19 @@ test.describe("Event parking", () => {
     expect(badPhone.status()).toBe(400);
   });
 
+  test("a staff account is never created for a phone number that is already registered", async () => {
+    const event = await createEvent(organizer);
+    const base = `/api/admin/events/${event.id}/staff`;
+    const headers = bearer(organizer.token);
+    const staffLogin = buildTestUser({ displayName: "Gate Keeper" });
+    const staffData = { name: staffLogin.displayName, phoneNumber: staffLogin.phoneNumber, role: "GATEKEEPER", password: staffLogin.password };
+
+    expect((await organizer.api.post(base, { headers, data: staffData })).status()).toBe(201);
+    const duplicate = await organizer.api.post(base, { headers, data: staffData });
+    expect(duplicate.status()).toBe(409);
+    expect((await duplicate.json()).message).toContain("already exists");
+  });
+
   test("rejects events that end before they start", async () => {
     const startsAt = new Date(Date.now() + 24 * HOUR);
     const response = await organizer.api.post("/api/admin/events", {

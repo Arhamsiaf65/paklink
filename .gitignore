@@ -48,3 +48,6 @@ Thumbs.db
 Documentation/
 Diagrams/
 Code/
+
+# Production secrets on the deploy VM
+deploy/api.env

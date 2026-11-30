@@ -16,7 +16,6 @@ import {
   WalletOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { ActivityTimeline, FactGrid, KpiCard, Panel, PendingCard, RingChart, type Fact } from "@/components/dashboard";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
@@ -75,7 +74,7 @@ export default function DashboardPage() {
   );
 
   return (
-    <AdminLayout>
+    <>
       <PageHeader
         title="Overview"
         subtitle={
@@ -169,6 +168,6 @@ export default function DashboardPage() {
           </Row>
         </div>
       )}
-    </AdminLayout>
+    </>
   );
 }

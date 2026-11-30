@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { Button, Card, Empty, Input, Popconfirm, Table, Tabs, type TableProps } from "antd";
 import { CheckOutlined, SearchOutlined } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -77,7 +76,7 @@ export default function EventsPage() {
   const visible = filter === "REVIEW" ? awaiting : searched;
 
   return (
-    <AdminLayout>
+    <>
       <PageHeader
         homeHref="/"
         breadcrumb={[{ title: "Management" }, { title: "Events" }]}
@@ -117,6 +116,6 @@ export default function EventsPage() {
           locale={{ emptyText: isError ? <LoadFailed onRetry={() => refetch()} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No events found" /> }}
         />
       </Card>
-    </AdminLayout>
+    </>
   );
 }

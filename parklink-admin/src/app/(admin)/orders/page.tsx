@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Empty, Input, Popconfirm, Table, Tabs, Tooltip, type TableProps } from "antd";
 import { CheckOutlined, CreditCardOutlined, DollarOutlined, PrinterOutlined, SearchOutlined } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
 import { LinkButton } from "@/components/ui/link-button";
 import { LoadFailed } from "@/components/ui/load-failed";
@@ -134,7 +133,7 @@ export default function OrdersPage() {
   const printSelected = () => router.push(`/orders/print?ids=${selectedIds.join(",")}`);
 
   return (
-    <AdminLayout>
+    <>
       <PageHeader
         homeHref="/"
         breadcrumb={[{ title: "Management" }, { title: "Orders" }]}
@@ -191,6 +190,6 @@ export default function OrdersPage() {
           locale={{ emptyText: isError ? <LoadFailed onRetry={() => refetch()} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No orders found" /> }}
         />
       </Card>
-    </AdminLayout>
+    </>
   );
 }

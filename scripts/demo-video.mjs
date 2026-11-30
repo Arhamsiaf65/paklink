@@ -11,7 +11,11 @@
  * "<clip>.labels.json" (see README) and the video gains a chapter showing plate recognition
  * on that clip, with the score measured on it. Without a clip that chapter is left out.
  *
- * Usage: npm run demo:video [-- --voice=ur-PK-AsadNeural] [-- --rate=+0%] [-- --voice-engine=windows]
+ * By default the video has NO voice-over: scenes are captioned on screen with short product-video lines
+ * (CAPTIONS in e2e/demo/narration.ts) and each scene is held long enough to read them. Pass --music=<file>
+ * to put a track you have the rights to under it. A voice is opt-in with --voice-engine=edge or windows.
+ *
+ * Usage: npm run demo:video [-- --music=path/to/track.mp3] [-- --voice-engine=edge --voice=ur-PK-AsadNeural --rate=+0%]
  *   The default voice is Microsoft's Pakistani neural voice "Asad" through edge-tts, which needs
  *   internet and sends only the narration text to Microsoft's speech service. edge-tts is
  *   installed into demo-output/.tts-venv the first time. --voice-engine=windows uses the
@@ -113,6 +117,20 @@ function scoreLine({ summary }) {
   return `Against ${plural(summary.platesLabelled, "plate")} the team checked by eye, it read ${summary.platesRead} correctly, ${falseReadings}.${misses}`;
 }
 
+/** How long a caption stays up so it can be read comfortably: about three words a second, with a floor and a ceiling. */
+const captionDurationMs = (text) => Math.min(Math.max(1800 + text.split(/\s+/).length * 330, 2800), 7500);
+
+/** The silent version: captions only, held for their reading time. */
+async function captionNarration(overrides, { includeRealFootage }) {
+  const { CAPTIONS } = await import(pathToFileURL(path.join(ROOT_DIR, "e2e", "demo", "narration.ts")).href);
+  const lines = Object.entries({ ...CAPTIONS, ...overrides }).filter(([id]) => includeRealFootage || !REAL_FOOTAGE_LINES.includes(id));
+  fs.rmSync(NARRATION_DIR, { recursive: true, force: true });
+  fs.mkdirSync(NARRATION_DIR, { recursive: true });
+  log(`Captioning ${lines.length} scenes (no voice-over)...`);
+  fs.writeFileSync(path.join(NARRATION_DIR, "durations.json"), JSON.stringify(Object.fromEntries(lines.map(([id, text]) => [id, captionDurationMs(text)])), null, 2));
+  fs.writeFileSync(path.join(NARRATION_DIR, "texts.json"), JSON.stringify(Object.fromEntries(lines), null, 2));
+}
+
 async function voiceNarration(overrides, { includeRealFootage }) {
   const { NARRATION } = await import(pathToFileURL(path.join(ROOT_DIR, "e2e", "demo", "narration.ts")).href);
   const lines = Object.entries({ ...NARRATION, ...overrides })
@@ -152,7 +170,9 @@ async function main() {
   } else {
     log(`No real footage in ${FOOTAGE_DIR}; the real-footage chapter is left out.`);
   }
-  await voiceNarration(evaluation ? { real3: scoreLine(evaluation.report) } : {}, { includeRealFootage: Boolean(evaluation) });
+  const voiced = option("voice-engine", "none") !== "none";
+  const narrate = voiced ? voiceNarration : captionNarration;
+  await narrate(evaluation ? { real3: scoreLine(evaluation.report) } : {}, { includeRealFootage: Boolean(evaluation) });
 
   log("Recording the walkthrough (this takes a few minutes)...");
   await runPlaywrightOnStack({
@@ -161,12 +181,13 @@ async function main() {
     databaseSuffix: "demo",
     freshDemoWorld: true,
     admin: { ...DEMO_ADMIN, password: randomBytes(18).toString("base64url") },
-    env: { E2E_DEMO_DIR: DEMO_DIR, E2E_OCR_EVAL_DIR: evaluation?.outDir ?? "" },
+    env: { E2E_DEMO_DIR: DEMO_DIR, E2E_OCR_EVAL_DIR: evaluation?.outDir ?? "", ...(option("ai", "live") === "live" ? {} : { E2E_DEMO_AI: "off" }) },
   });
 
   const { outputFile, srtFile, durationMs } = await renderDemo({
     demoDir: DEMO_DIR,
-    narrationDir: NARRATION_DIR,
+    narrationDir: voiced ? NARRATION_DIR : null,
+    musicFile: option("music", ""),
     outputFile: OUTPUT_FILE,
   });
   log(`Done: ${outputFile} (${Math.round(durationMs / 1000)}s), captions: ${srtFile}`);

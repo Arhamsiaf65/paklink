@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import { Button, Form, Input } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { AuthHeader } from "@/components/auth/auth-header";
+import { NewPasswordField } from "@/components/auth/new-password-field";
 import { useResetPassword, useSendPasswordResetCode } from "@/hooks/use-auth-forms";
 import { formatPakistaniMobile, pakistaniMobileRule, PHONE_PLACEHOLDER } from "@/lib/phone";
 
 const OTP_LENGTH = 6;
-const MIN_PASSWORD_LENGTH = 6;
 
 interface PhoneStepValues {
   phoneNumber: string;
@@ -85,16 +85,7 @@ export default function ForgotPasswordPage() {
               autoComplete="one-time-code"
             />
           </Form.Item>
-          <Form.Item
-            label="New password"
-            name="newPassword"
-            rules={[
-              { required: true, message: "Choose a new password." },
-              { min: MIN_PASSWORD_LENGTH, message: `Use at least ${MIN_PASSWORD_LENGTH} characters.` },
-            ]}
-          >
-            <Input.Password placeholder="New password" autoComplete="new-password" />
-          </Form.Item>
+          <NewPasswordField name="newPassword" label="New password" requiredMessage="Choose a new password." placeholder="New password" />
           <Form.Item
             label="Confirm new password"
             name="confirmPassword"

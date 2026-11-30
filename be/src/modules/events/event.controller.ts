@@ -375,15 +375,20 @@ export const createEventStaff = catchAsync(async (req: Request, res: Response) =
         throw new AppError('Event ID is required', 400);
     }
 
-    // Check if phone number already has a user account
-    let user = await prisma.user.findUnique({ where: { phoneNumber } });
+    // Staff always get a brand-new account. Attaching an existing user would let an organizer
+    // grant access to someone else's account, so a taken phone number is reported instead.
+    const existingUser = await prisma.user.findUnique({ where: { phoneNumber }, select: { id: true } });
+    if (existingUser) {
+        throw new AppError('An account with this phone number already exists. Use a different number for this staff member.', 409);
+    }
 
-    if (!user) {
-        // Create user account for the staff with the organizer-chosen temporary password.
-        const passwordHash = await bcrypt.hash(password, 10);
-        const userName = await generateUniqueUserName(name);
-        
-        user = await prisma.user.create({
+    // The organizer-chosen temporary password; the username is generated and always unique.
+    const passwordHash = await bcrypt.hash(password, 10);
+    const userName = await generateUniqueUserName(name);
+
+    // Account and staff entry are created together so a failure never leaves an orphan account.
+    const staff = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
             data: {
                 displayName: name,
                 userName,
@@ -392,18 +397,10 @@ export const createEventStaff = catchAsync(async (req: Request, res: Response) =
                 systemRole: 'USER' // They are a normal user globally, but event staff locally
             }
         });
-    }
-
-    // Create staff entry
-    const staff = await prisma.eventStaff.create({
-        data: {
-            eventId,
-            userId: user.id,
-            name,
-            phoneNumber,
-            role
-        },
-        include: { user: { select: { userName: true } } }
+        return tx.eventStaff.create({
+            data: { eventId, userId: user.id, name, phoneNumber, role },
+            include: { user: { select: { userName: true } } }
+        });
     });
 
     res.status(201).json({ status: 'success', data: { staff } });

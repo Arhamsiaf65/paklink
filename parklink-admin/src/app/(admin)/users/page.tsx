@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { Avatar, Card, Empty, Input, Table, Tag, type TableProps } from "antd";
 import { CrownOutlined, SearchOutlined, UserOutlined } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { usePlatformUsers } from "@/hooks/use-admin-data";
@@ -54,7 +53,7 @@ export default function UsersPage() {
   }, [users, search]);
 
   return (
-    <AdminLayout>
+    <>
       <PageHeader
         homeHref="/"
         breadcrumb={[{ title: "Management" }, { title: "Users" }]}
@@ -85,6 +84,6 @@ export default function UsersPage() {
           locale={{ emptyText: isError ? <LoadFailed onRetry={() => refetch()} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No users found" /> }}
         />
       </Card>
-    </AdminLayout>
+    </>
   );
 }

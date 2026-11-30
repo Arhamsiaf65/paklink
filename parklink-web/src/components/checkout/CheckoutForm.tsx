@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { Button, Card } from "antd";
+import { Alert, Button, Card, Skeleton } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { notify } from "@/lib/notify";
@@ -15,6 +15,8 @@ export function CheckoutForm({ orderId }: { orderId: string }) {
   const elements = useElements();
   const router = useRouter();
   const [isPaying, setIsPaying] = useState(false);
+  const [isFormReady, setIsFormReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const pay = async (submitEvent: React.FormEvent) => {
     submitEvent.preventDefault();
@@ -47,8 +49,13 @@ export function CheckoutForm({ orderId }: { orderId: string }) {
   return (
     <Card title="Card payment">
       <form onSubmit={pay}>
-        <PaymentElement />
-        <Button type="primary" htmlType="submit" size="large" block icon={<LockOutlined />} loading={isPaying} disabled={!stripe || !elements} className="!mt-6">
+        {/* The card form loads from Stripe; show a placeholder of the same shape until it is ready. */}
+        {!isFormReady && !loadFailed && <Skeleton active paragraph={{ rows: 4 }} title={false} />}
+        {loadFailed && <Alert type="error" showIcon message="The card form could not be loaded. Check your connection and refresh the page." />}
+        <div className={isFormReady ? undefined : "hidden"}>
+          <PaymentElement onReady={() => setIsFormReady(true)} onLoadError={() => setLoadFailed(true)} />
+        </div>
+        <Button type="primary" htmlType="submit" size="large" block icon={<LockOutlined />} loading={isPaying} disabled={!stripe || !elements || !isFormReady} className="!mt-6">
           Pay now
         </Button>
       </form>

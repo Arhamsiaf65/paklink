@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button, Card, Empty, Form, Input, Modal, Table, Tabs, type TableProps } from "antd";
 import { CheckOutlined } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -81,7 +80,7 @@ export default function QueriesPage() {
   const visible = filter === "ALL" ? queries : queries.filter((query) => query.status === filter);
 
   return (
-    <AdminLayout>
+    <>
       <PageHeader
         homeHref="/"
         breadcrumb={[{ title: "Support" }, { title: "Queries" }]}
@@ -111,6 +110,6 @@ export default function QueriesPage() {
           locale={{ emptyText: isError ? <LoadFailed onRetry={() => refetch()} /> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No support queries" /> }}
         />
       </Card>
-    </AdminLayout>
+    </>
   );
 }

@@ -1,0 +1,5 @@
+# Caddy obtains and renews the HTTPS certificate automatically for API_DOMAIN.
+# It forwards WebSocket upgrades (Socket.IO) without extra configuration.
+{$API_DOMAIN} {
+	reverse_proxy api:5000
+}

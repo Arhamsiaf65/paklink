@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Avatar, Button, Card, Col, Empty, Form, Input, Popconfirm, Row, Select, Skeleton, Switch } from "antd";
 import { BellOutlined, DesktopOutlined, LockOutlined, MobileOutlined, MoonOutlined, UserOutlined } from "@ant-design/icons";
 import { PageHeader } from "@/components/shell";
+import { NewPasswordField } from "@/components/auth/new-password-field";
 import { LoadFailed } from "@/components/ui/load-failed";
 import { useChangePassword, useProfile, useSignedInDevices, useSignOutDevice, useUpdateProfile, useUpdateQuietHours } from "@/hooks/use-profile";
 import type { QuietHours, UserProfile } from "@/services/profile.service";
@@ -13,7 +14,6 @@ import { describeUserAgent } from "@/lib/user-agent";
 import { formatPakistaniMobile } from "@/lib/phone";
 import { initials } from "@/lib/utils";
 
-const MIN_PASSWORD_LENGTH = 8;
 
 /** Loopback addresses (local development) say nothing useful to the person reading the list. */
 const LOOPBACK_ADDRESSES = new Set(["::1", "127.0.0.1", "::ffff:127.0.0.1"]);
@@ -119,16 +119,7 @@ function PasswordCard() {
         <Form.Item name="currentPassword" label="Current password" rules={[{ required: true, message: "Enter your current password." }]}>
           <Input.Password autoComplete="current-password" />
         </Form.Item>
-        <Form.Item
-          name="newPassword"
-          label="New password"
-          rules={[
-            { required: true, message: "Choose a new password." },
-            { min: MIN_PASSWORD_LENGTH, message: `Use at least ${MIN_PASSWORD_LENGTH} characters.` },
-          ]}
-        >
-          <Input.Password autoComplete="new-password" />
-        </Form.Item>
+        <NewPasswordField name="newPassword" label="New password" requiredMessage="Choose a new password." />
         <Form.Item
           name="confirmPassword"
           label="Confirm new password"

@@ -93,6 +93,21 @@ test.describe("User authentication API", () => {
     expect((await me.json()).user.phoneNumber).toBe(user.phoneNumber);
   });
 
+  test("refuses a weak password at signup and says what is missing", async ({ request }) => {
+    const user = buildTestUser({ password: "abc123" });
+    expect((await request.post("/api/auth/send-otp", { data: { phoneNumber: user.phoneNumber } })).status()).toBe(200);
+    const otp = await readOtp(user.phoneNumber);
+    expect((await request.post("/api/auth/verify-otp", { data: { phoneNumber: user.phoneNumber, otp } })).status()).toBe(200);
+
+    const weak = await request.post("/api/auth/signup", { data: user });
+    expect(weak.status()).toBe(400);
+    const body = (await weak.json()) as { details?: { password?: string[] } };
+    expect(body.details?.password).toEqual(expect.arrayContaining([expect.stringContaining("at least 8")]));
+
+    const strong = await request.post("/api/auth/signup", { data: { ...user, password: "Strong-Pass-26" } });
+    expect(strong.status(), await strong.text()).toBe(201);
+  });
+
   test("refuses signup when the phone was never verified", async ({ request }) => {
     const signup = await request.post("/api/auth/signup", { data: buildTestUser() });
     expect(signup.status()).toBe(400);

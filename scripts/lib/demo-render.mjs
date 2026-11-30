@@ -58,11 +58,44 @@ function writeSrt(cues, file) {
   fs.writeFileSync(file, entries.join("\n"));
 }
 
+const MUSIC_VOLUME = 0.35;
+const MUSIC_FADE_IN_S = 2;
+const MUSIC_FADE_OUT_S = 3;
+
+/** Voice-over: every narration line delayed to its cue and mixed into one track. */
+async function mixNarration(cues, narrationDir, workDir, totalMs) {
+  log(`Mixing ${cues.length} narration lines...`);
+  const narration = path.join(workDir, "narration.wav");
+  const audioInputs = cues.flatMap((cue) => ["-i", path.join(narrationDir, `${cue.id}.wav`)]);
+  // `all=1` delays every channel without the `a|b` syntax, whose pipe Windows shells would split on.
+  const delays = cues.map((cue, i) => `[${i}:a]aresample=48000,adelay=delays=${cue.atMs}:all=1[a${i}]`);
+  const mix = `${cues.map((_, i) => `[a${i}]`).join("")}amix=inputs=${cues.length}:normalize=0:duration=longest,apad[out]`;
+  // The graph goes through a file: it is long and full of characters shells treat specially.
+  const filterFile = path.join(workDir, "narration-mix.txt");
+  fs.writeFileSync(filterFile, [...delays, mix].join(";\n"));
+  await run("ffmpeg", ["-y", "-v", "error", ...audioInputs, "-/filter_complex", filterFile, "-map", "[out]", "-t", seconds(totalMs), "-ac", "2", narration], { quiet: true });
+  return narration;
+}
+
+/** A music track under the whole video: looped or cut to length, quiet, faded in and out. */
+async function prepareMusic(musicFile, workDir, totalMs) {
+  if (!fs.existsSync(musicFile)) throw new Error(`The music file ${musicFile} does not exist.`);
+  log(`Adding music from ${path.basename(musicFile)}...`);
+  const track = path.join(workDir, "music.m4a");
+  const fadeOutStart = Math.max(totalMs / 1000 - MUSIC_FADE_OUT_S, 0);
+  await run("ffmpeg", [
+    "-y", "-v", "error", "-stream_loop", "-1", "-i", musicFile,
+    "-af", `volume=${MUSIC_VOLUME},afade=t=in:d=${MUSIC_FADE_IN_S},afade=t=out:st=${fadeOutStart.toFixed(2)}:d=${MUSIC_FADE_OUT_S}`,
+    "-t", seconds(totalMs), "-ac", "2", "-ar", "48000", "-c:a", "aac", track,
+  ], { quiet: true });
+  return track;
+}
+
 /**
- * Builds the final video: cut shots -> concatenated picture -> narration mixed at each cue ->
+ * Builds the final video: cut shots -> concatenated picture -> optional voice-over or music ->
  * MP4 with a soft subtitle track, plus a standalone .srt (captions are also burned into the picture).
  */
-export async function renderDemo({ demoDir, narrationDir, outputFile }) {
+export async function renderDemo({ demoDir, narrationDir, outputFile, musicFile = "" }) {
   const timeline = JSON.parse(fs.readFileSync(path.join(demoDir, "timeline.json"), "utf8"));
   const workDir = path.join(demoDir, "work");
   fs.rmSync(workDir, { recursive: true, force: true });
@@ -81,29 +114,18 @@ export async function renderDemo({ demoDir, narrationDir, outputFile }) {
   const srtFile = outputFile.replace(/\.mp4$/, ".srt");
   writeSrt(cues, srtFile);
 
-  log(`Mixing ${cues.length} narration lines...`);
-  const narration = path.join(workDir, "narration.wav");
-  const audioInputs = cues.flatMap((cue) => ["-i", path.join(narrationDir, `${cue.id}.wav`)]);
-  // `all=1` delays every channel without the `a|b` syntax, whose pipe Windows shells would split on.
-  const delays = cues.map((cue, i) => `[${i}:a]aresample=48000,adelay=delays=${cue.atMs}:all=1[a${i}]`);
-  const mix = `${cues.map((_, i) => `[a${i}]`).join("")}amix=inputs=${cues.length}:normalize=0:duration=longest,apad[out]`;
-  // The graph goes through a file: it is long and full of characters shells treat specially.
-  const filterFile = path.join(workDir, "narration-mix.txt");
-  fs.writeFileSync(filterFile, [...delays, mix].join(";\n"));
-  await run("ffmpeg", [
-    "-y", "-v", "error", ...audioInputs,
-    "-/filter_complex", filterFile,
-    "-map", "[out]", "-t", seconds(totalMs), "-ac", "2", narration,
-  ], { quiet: true });
+  const soundtrack = narrationDir ? await mixNarration(cues, narrationDir, workDir, totalMs) : musicFile ? await prepareMusic(musicFile, workDir, totalMs) : null;
 
   log("Muxing the final video...");
+  const inputs = ["-i", picture, ...(soundtrack ? ["-i", soundtrack] : []), "-i", srtFile];
+  const subtitleInput = soundtrack ? 2 : 1;
   await run("ffmpeg", [
     "-y", "-v", "error",
-    "-i", picture, "-i", narration, "-i", srtFile,
-    "-map", "0:v", "-map", "1:a", "-map", "2:s",
-    "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-c:s", "mov_text",
-    "-metadata:s:s:0", "language=eng", "-metadata", "title=PakLink product walkthrough",
-    "-movflags", "+faststart", "-shortest",
+    ...inputs,
+    "-map", "0:v", ...(soundtrack ? ["-map", "1:a"] : []), "-map", `${subtitleInput}:s`,
+    "-c:v", "copy", ...(soundtrack ? ["-c:a", "aac", "-b:a", "160k"] : []), "-c:s", "mov_text",
+    "-metadata:s:s:0", "language=eng", "-metadata", "title=PakLink product video",
+    "-movflags", "+faststart", ...(soundtrack ? ["-shortest"] : []),
     outputFile,
   ], { quiet: true });
 

@@ -3,7 +3,6 @@
 import { useParams } from "next/navigation";
 import { Alert, Button, Skeleton } from "antd";
 import { ArrowLeftOutlined, PrinterOutlined } from "@ant-design/icons";
-import { AdminLayout } from "@/components/AdminLayout";
 import { PageHeader } from "@/components/shell";
 import { FulfilmentPanel } from "@/components/stickers/fulfilment-panel";
 import { StickerSheet } from "@/components/stickers/sticker-sheet";
@@ -17,7 +16,7 @@ export default function PrintStickersPage() {
   const hasStickers = !!data && data.stickers.length > 0;
 
   return (
-    <AdminLayout>
+    <>
       <PageHeader
         homeHref="/"
         className="print-hidden"
@@ -52,6 +51,6 @@ export default function PrintStickersPage() {
           <StickerSheet {...data} />
         </>
       )}
-    </AdminLayout>
+    </>
   );
 }

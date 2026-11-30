@@ -12,12 +12,8 @@ import {
     resetPasswordSchema,
 } from "./auth.schema.js";
 import { AppError } from "../../utils/AppError.js";
+import { clearSessionCookies, setAccessTokenCookie, setRefreshTokenCookie, setSessionCookies } from "./auth.cookies.js";
 
-const COOKIE_OPTIONS = {
-    httpOnly: true,
-    secure: true, // Ensures cookies are only sent over HTTPS (or localhost in most browsers)
-    sameSite: "lax" as const,
-};
 
 /** Keeps a specific status (e.g. 429 for the resend cooldown); anything else becomes a 400 with its message. */
 const toClientError = (error: unknown, fallback: string): AppError =>
@@ -81,8 +77,7 @@ const signUp = async (req: Request, res: Response) => {
     }
 
     // A fresh signup is signed in immediately, with the same cookies as a login.
-    res.cookie("accessToken", session.accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 }); // 15 mins
-    res.cookie("refreshToken", session.refreshToken, { ...COOKIE_OPTIONS, maxAge: 30 * 24 * 60 * 60 * 1000 }); // 30 days
+    setSessionCookies(res, session);
 
     res.status(201).json({
         message: "User created successfully",
@@ -100,8 +95,7 @@ const login = async (req: Request, res: Response) => {
     try {
         const { user, accessToken, refreshToken } = await authService.login(identifier, password, userAgent, ipAddress);
 
-        res.cookie("accessToken", accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 }); // 15 mins
-        res.cookie("refreshToken", refreshToken, { ...COOKIE_OPTIONS, maxAge: 30 * 24 * 60 * 60 * 1000 }); // 30 days
+        setSessionCookies(res, { accessToken, refreshToken });
 
         res.status(200).json({
             message: "Login successful",
@@ -126,10 +120,10 @@ const refresh = async (req: Request, res: Response) => {
     try {
         const tokens = await authService.refresh(refreshToken, userAgent, ipAddress);
 
-        res.cookie("accessToken", tokens.accessToken, { ...COOKIE_OPTIONS, maxAge: 15 * 60 * 1000 }); // 15 mins
+        setAccessTokenCookie(res, tokens.accessToken);
         // Null when this call raced a rotation: the browser already holds the newer refresh cookie, so leave it be.
         if (tokens.refreshToken) {
-            res.cookie("refreshToken", tokens.refreshToken, { ...COOKIE_OPTIONS, maxAge: 30 * 24 * 60 * 60 * 1000 }); // 30 days
+            setRefreshTokenCookie(res, tokens.refreshToken);
         }
 
         res.status(200).json({
@@ -148,8 +142,7 @@ const logout = async (req: Request, res: Response) => {
         await authService.logout(refreshToken);
     }
 
-    res.clearCookie("accessToken", COOKIE_OPTIONS);
-    res.clearCookie("refreshToken", COOKIE_OPTIONS);
+    clearSessionCookies(res);
 
     res.status(200).json({ message: "Logged out successfully" });
 };
@@ -169,8 +162,7 @@ const updatePassword = async (req: Request, res: Response) => {
     }
 
     // Since all sessions are revoked, clear the cookies
-    res.clearCookie("accessToken", COOKIE_OPTIONS);
-    res.clearCookie("refreshToken", COOKIE_OPTIONS);
+    clearSessionCookies(res);
 
     res.status(200).json({ message: "Password updated successfully, please log in again" });
 };
@@ -183,8 +175,7 @@ const logoutAll = async (req: Request, res: Response) => {
 
     await authService.logoutAll(userId);
 
-    res.clearCookie("accessToken", COOKIE_OPTIONS);
-    res.clearCookie("refreshToken", COOKIE_OPTIONS);
+    clearSessionCookies(res);
 
     res.status(200).json({ message: "Logged out from all devices successfully" });
 };

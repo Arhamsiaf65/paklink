@@ -1,12 +1,13 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
 import { useAuthStore } from "@/store/use-auth-store";
+import { API_BASE_URL } from "@/lib/endpoints";
 
 /**
  * Global API client configured with the base URL.
  * Automatically prepends the base URL to all requests.
  */
 export const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000/api",
+  baseURL: API_BASE_URL,
   withCredentials: true, // Crucial for sending/receiving HttpOnly cookies (refresh tokens)
   headers: {
     "Content-Type": "application/json",
@@ -83,18 +84,9 @@ api.interceptors.response.use(
             isRefreshing = true;
 
             try {
-                // Attempt to refresh the token. 
-                // Assumes backend sends new accessToken in response, and sets new HttpOnly refresh cookie.
-                const response = await axios.post(
-                    `${api.defaults.baseURL}/auth/refresh`, 
-                    {}, 
-                    { withCredentials: true }
-                );
-                
-                const { accessToken } = response.data;
-                
-                // Update global store
-                useAuthStore.getState().setAccessToken(accessToken);
+                // Shares one refresh with the keep-alive and streamed requests, so they never race each other
+                // with the same refresh cookie. The backend rotates the cookie and returns the new access token.
+                const accessToken = await refreshAccessToken();
                 
                 // Update headers of original request
                 originalRequest.headers.Authorization = `Bearer ${accessToken}`;

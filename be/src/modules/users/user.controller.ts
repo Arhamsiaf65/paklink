@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import userService from "./user.service.js";
 import { AppError } from "../../utils/AppError.js";
 import { catchAsync } from "../../utils/catchAsync.js";
-import { quietHoursSchema } from "./user.validation.js";
+import { changePasswordSchema, quietHoursSchema } from "./user.validation.js";
 
 const getProfile = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
@@ -45,7 +45,9 @@ const changePassword = async (req: Request, res: Response) => {
     const userId = req.user?.userId;
     if (!userId) throw new AppError("Unauthorized", 401);
 
-    const { currentPassword, newPassword } = req.body;
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(parsed.error.issues[0]?.message ?? "Invalid password", 400);
+    const { currentPassword, newPassword } = parsed.data;
 
     try {
         await userService.changePassword(userId, currentPassword, newPassword);

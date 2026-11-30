@@ -54,7 +54,7 @@ test.describe("Driver journey", () => {
     await page.goto("/sign-up");
     await page.getByPlaceholder("John Doe").fill("Typo Driver");
     await page.getByPlaceholder("03001234567").fill("0300123");
-    await page.getByPlaceholder("Create a password").fill("whatever123");
+    await page.getByPlaceholder("Create a password").fill("Typo-Driver-26");
     await page.getByRole("button", { name: /continue/i }).click();
     await expect(page.getByText("Enter a Pakistani mobile number, e.g. 03001234567")).toBeVisible();
     await expect(page).toHaveURL(/\/sign-up$/);

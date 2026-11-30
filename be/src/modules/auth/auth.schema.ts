@@ -1,17 +1,16 @@
 import { z } from "zod";
 import { pakistaniMobileSchema } from "../../utils/phone.js";
+import { strongPasswordSchema } from "../../utils/password-policy.js";
 
-const MIN_PASSWORD_LENGTH = 6;
 const OTP_PATTERN = /^\d{6}$/;
 
-const passwordSchema = z.string().min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
 const otpSchema = z.string().trim().regex(OTP_PATTERN, "The code is 6 digits");
 
 export const signUpSchema = z.object({
     displayName: z.string().trim().min(2, "Display name must be at least 2 characters"),
     userName: z.string().optional(),
     phoneNumber: pakistaniMobileSchema,
-    password: passwordSchema,
+    password: strongPasswordSchema,
 });
 
 /** Sign in with either the phone number or the username, as on Instagram. */
@@ -36,12 +35,12 @@ export const forgotPasswordSchema = z.object({
 export const resetPasswordSchema = z.object({
     phoneNumber: pakistaniMobileSchema,
     otp: otpSchema,
-    newPassword: passwordSchema,
+    newPassword: strongPasswordSchema,
 });
 
 export const updatePasswordSchema = z.object({
     oldPassword: z.string().min(1, "Current password is required"),
-    newPassword: z.string().min(MIN_PASSWORD_LENGTH, `New password must be at least ${MIN_PASSWORD_LENGTH} characters`),
+    newPassword: strongPasswordSchema,
 });
 
 export const updateProfileSchema = z.object({
